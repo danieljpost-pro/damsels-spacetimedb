@@ -30,7 +30,7 @@ pub fn generate_invitation_token(ctx: &ReducerContext) -> String {
     
     // Hash the identity for additional entropy
     let mut hasher = DefaultHasher::new();
-    ctx.sender.hash(&mut hasher);
+    ctx.sender().hash(&mut hasher);
     let identity_hash = hasher.finish() as u128;
     
     // Combine timestamp and identity hash for unique token

@@ -44,7 +44,7 @@ pub fn register_user(ctx: &ReducerContext, username: String, password: String) -
 
     ctx.db.user().insert(User {
         id: 0,
-        identity: ctx.sender,
+        identity: ctx.sender(),
         username: username.clone(),
         password_hash,
         role: UserRole::Player,
@@ -97,7 +97,7 @@ pub fn login_user(ctx: &ReducerContext, username: String, password: String) -> R
 
     // Update identity to current session and last_seen
     ctx.db.user().id().update(User {
-        identity: ctx.sender,
+        identity: ctx.sender(),
         last_seen: ctx.timestamp,
         ..user
     });
@@ -125,7 +125,7 @@ pub fn logout_user(ctx: &ReducerContext) -> Result<(), String> {
 /// Get the currently authenticated user (if any).
 /// This is a helper used by other reducers.
 pub fn get_authenticated_user(ctx: &ReducerContext) -> Option<User> {
-    ctx.db.user().identity().find(&ctx.sender)
+    ctx.db.user().identity().find(&ctx.sender())
 }
 
 /// Require an authenticated user, returning error if not logged in.

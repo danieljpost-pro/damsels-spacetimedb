@@ -31,7 +31,7 @@ use crate::{Activity, ActivityCategory, ActivityEquipment, ActivityKind, Activit
 /// Get or create an Admin user for the current identity.
 /// In dev mode, any new identity becomes an Admin with a generated username.
 fn get_or_create_admin(ctx: &ReducerContext) -> Result<User, String> {
-    if let Some(existing) = ctx.db.user().identity().find(&ctx.sender) {
+    if let Some(existing) = ctx.db.user().identity().find(&ctx.sender()) {
         if existing.role != UserRole::Admin {
             return Err("User is not an Admin".to_string());
         }
@@ -43,10 +43,10 @@ fn get_or_create_admin(ctx: &ReducerContext) -> Result<User, String> {
         Ok(existing)
     } else {
         // In dev mode, create new Admin user with generated credentials
-        let admin_username = format!("admin_{:?}", ctx.sender).chars().take(30).collect::<String>();
+        let admin_username = format!("admin_{:?}", ctx.sender()).chars().take(30).collect::<String>();
         Ok(ctx.db.user().insert(User {
             id: 0,
-            identity: ctx.sender,
+            identity: ctx.sender(),
             username: admin_username,
             password_hash: String::new(), // No password for auto-created admins
             role: UserRole::Admin,
@@ -58,7 +58,7 @@ fn get_or_create_admin(ctx: &ReducerContext) -> Result<User, String> {
 
 /// Require Admin role for the current user.
 fn require_admin(ctx: &ReducerContext) -> Result<User, String> {
-    let user = ctx.db.user().identity().find(&ctx.sender)
+    let user = ctx.db.user().identity().find(&ctx.sender())
         .ok_or("User not found")?;
     
     if user.role != UserRole::Admin {

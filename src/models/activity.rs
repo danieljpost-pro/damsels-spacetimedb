@@ -6,7 +6,7 @@ use super::enums::ActivityKind;
 /// A category grouping related Activities.
 ///
 /// Examples: "Icebreakers", "Challenges", "Creative", etc.
-#[table(name = category, public)]
+#[table(accessor = category, public)]
 pub struct ActivityCategory {
     /// Unique category identifier.
     #[primary_key]
@@ -35,7 +35,7 @@ pub struct ActivityCategory {
 /// - Unlocked activities (XP + prerequisites met)
 /// - The `kind` field to filter Skills vs full Activities
 #[derive(Clone)]
-#[table(name = activity, public)]
+#[table(accessor = activity, public)]
 pub struct Activity {
     /// Unique activity identifier.
     #[primary_key]
@@ -74,7 +74,7 @@ pub struct Activity {
 ///
 /// Activity A requires Activity B (which may be a Skill or Activity) to be completed first.
 /// Since Skills are a kind of Activity, both can serve as prerequisites.
-#[table(name = activity_prerequisite, public)]
+#[table(accessor = activity_prerequisite, public)]
 pub struct ActivityPrerequisite {
     /// Unique identifier.
     #[primary_key]

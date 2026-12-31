@@ -10,6 +10,8 @@
 //! - `utils` - Helper functions
 //! - `admin` - Development-only admin reducers (behind `dev` feature)
 
+use spacetimedb::CaseConversionPolicy;
+
 // =============================================================================
 // Module Declarations
 // =============================================================================
@@ -21,6 +23,17 @@ pub mod utils;
 /// Development-only admin module (conditionally compiled)
 #[cfg(feature = "dev")]
 pub mod admin;
+
+// =============================================================================
+// Module Settings
+// =============================================================================
+
+/// Keep table, column and enum variant names exactly as written in the source.
+///
+/// SpacetimeDB 2.x otherwise changes the case of enum variants (`Player` becomes
+/// `player`), which breaks existing databases and the web client.
+#[spacetimedb::settings]
+const CASE_CONVERSION_POLICY: CaseConversionPolicy = CaseConversionPolicy::None;
 
 // =============================================================================
 // Re-exports

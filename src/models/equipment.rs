@@ -6,7 +6,7 @@ use spacetimedb::table;
 ///
 /// Equipment is informational — it tells players what they need
 /// to have on hand before starting an activity.
-#[table(name = equipment, public)]
+#[table(accessor = equipment, public)]
 pub struct Equipment {
     /// Unique equipment identifier.
     #[primary_key]
@@ -24,7 +24,7 @@ pub struct Equipment {
 ///
 /// An Activity can require multiple pieces of Equipment,
 /// and the same Equipment can be used by multiple Activities.
-#[table(name = activity_equipment, public)]
+#[table(accessor = activity_equipment, public)]
 pub struct ActivityEquipment {
     /// Unique identifier for this relationship.
     #[primary_key]
