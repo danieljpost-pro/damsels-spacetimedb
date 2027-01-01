@@ -200,7 +200,7 @@ Users and Players can specify which activity categories they're interested in. W
 **Preference Inheritance**: When a new Player is created, they inherit the User's category preferences. If the User has no preferences set, the Player receives default categories (ID < 100).
 
 **Room Filtering**: Activities available in a room are determined by the intersection of all room members' preferences and unlocked activities:
-- **Unlocked Activities**: Only activities unlocked by ALL room members are available
+- **Unlocked Activities**: An activity is available if it is new to at least one member and every other member has unlocked or completed it
 - **Category Preferences**: Only activities whose categories are in ALL members' preferences are shown
 - **Not Wanted**: Activities marked "not wanted" by ANY member are excluded
 - **Real-time Updates**: The available activities list updates automatically when members join/leave or change preferences
@@ -239,7 +239,7 @@ Handles the lifecycle of activities within a room session:
 | `mark_activity_not_wanted` | `player_id, activity_id` | Mark activity as "not wanted" |
 | `unmark_activity_not_wanted` | `player_id, activity_id` | Remove activity from not-wanted list |
 
-**Participant Recording**: When an activity starts, all room members are recorded as `ActivityParticipant` with their current role. On completion, each participant earns the activity's XP reward.
+**Participant Recording**: When an activity starts, all room members are recorded as `ActivityParticipant` with their current role. On completion, each participant earns the activity's XP reward. Repeating an activity earns nothing.
 
 ### "Not Wanted" Activities
 

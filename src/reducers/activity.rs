@@ -144,9 +144,14 @@ pub fn vouch_for_player(
         .find(|pa| pa.activity_id == activity_id);
     
     if let Some(pa) = recipient_pa {
-        // Update existing record
+        // A completed activity stays completed, or its XP could be earned again
+        let status = if pa.status == ActivityStatus::Completed {
+            ActivityStatus::Completed
+        } else {
+            ActivityStatus::Available
+        };
         ctx.db.player_activity().id().update(PlayerActivity {
-            status: ActivityStatus::Available,
+            status,
             vouched: true,
             ..pa
         });

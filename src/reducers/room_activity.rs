@@ -317,32 +317,38 @@ pub fn complete_room_activity(
     let participant_count = participants.len();
     
     for participant in participants {
-        // Update participant record with XP earned
+        let progress = ctx.db.player_activity()
+            .player_id()
+            .filter(&participant.player_id)
+            .find(|pa| pa.activity_id == room_act.activity_id);
+        
+        // A repeat earns nothing and keeps the original completion record
+        let is_repeat = progress.as_ref().is_some_and(|pa| pa.status == ActivityStatus::Completed);
+        let xp_earned = if is_repeat { 0 } else { xp_reward };
+        
         ctx.db.activity_participant().id().update(ActivityParticipant {
-            xp_earned: xp_reward,
+            xp_earned,
             completed: true,
             ..participant.clone()
         });
         
+        if is_repeat {
+            continue;
+        }
+        
         // Award XP to player
         if let Some(p) = ctx.db.player().id().find(&participant.player_id) {
-            let new_xp = p.xp.saturating_add(xp_reward);
+            let new_xp = p.xp.saturating_add(xp_earned);
             ctx.db.player().id().update(Player {
                 xp: new_xp,
                 ..p.clone()
             });
             
             log::info!("Player {} earned {} XP (now has {} XP)", 
-                participant.player_id, xp_reward, new_xp);
+                participant.player_id, xp_earned, new_xp);
         }
         
-        // Record in player_activity if not already tracked
-        let existing_pa = ctx.db.player_activity()
-            .player_id()
-            .filter(&participant.player_id)
-            .find(|pa| pa.activity_id == room_act.activity_id);
-        
-        if let Some(pa) = existing_pa {
+        if let Some(pa) = progress {
             // Update to completed
             ctx.db.player_activity().id().update(PlayerActivity {
                 status: ActivityStatus::Completed,
@@ -368,7 +374,7 @@ pub fn complete_room_activity(
         refresh_unlocked_activities(ctx, participant.player_id);
     }
     
-    log::info!("Activity {} completed in room {} by player {}. {} participants awarded {} XP each.", 
+    log::info!("Activity {} completed in room {} by player {}. {} participants, {} XP each unless repeating.", 
         room_act.activity_id, room_id, player.id, participant_count, xp_reward);
     Ok(())
 }
