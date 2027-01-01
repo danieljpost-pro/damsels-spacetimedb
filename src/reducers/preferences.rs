@@ -9,6 +9,7 @@ use spacetimedb::{reducer, ReducerContext, Table};
 use crate::models::user::{user_category_preference, UserCategoryPreference};
 use crate::models::player::{player_category_preference, PlayerCategoryPreference, player};
 use crate::models::activity::category;
+use crate::reducers::activity::refresh_unlocked_activities;
 use crate::reducers::auth::require_user;
 use crate::rules::DEFAULT_CATEGORY_THRESHOLD;
 
@@ -214,6 +215,8 @@ pub fn add_player_category_preference(
         category_id,
     });
     
+    refresh_unlocked_activities(ctx, player_id);
+    
     log::info!("Player {} added category {} to preferences", player_id, category_id);
     Ok(())
 }
@@ -242,6 +245,7 @@ pub fn remove_player_category_preference(
     
     if let Some(p) = pref {
         ctx.db.player_category_preference().id().delete(&p.id);
+        refresh_unlocked_activities(ctx, player_id);
         log::info!("Player {} removed category {} from preferences", player_id, category_id);
     }
     
@@ -289,6 +293,8 @@ pub fn set_player_category_preferences(
             category_id: *cat_id,
         });
     }
+    
+    refresh_unlocked_activities(ctx, player_id);
     
     log::info!("Player {} set {} category preferences", player_id, category_ids.len());
     Ok(())

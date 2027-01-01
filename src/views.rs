@@ -17,7 +17,9 @@ use crate::models::player_activity::{
     PlayerActivity, PlayerNotWantedActivity, PlayerUnlockedActivity,
 };
 use crate::models::room::{room__view, room_invitation__view, room_member__view, Room, RoomInvitation, RoomMember};
-use crate::models::room_activity::{activity_participant__view, room_activity__view, ActivityParticipant, RoomActivity};
+use crate::models::room_activity::{
+    activity_participant__view, closed_room_activity__view, room_activity__view, ActivityParticipant, RoomActivity,
+};
 use crate::models::user::{user__view, user_category_preference__view, User, UserCategoryPreference};
 use crate::rules::room_available_activity_ids;
 
@@ -180,7 +182,8 @@ fn visible_room_member(ctx: &ViewContext) -> Vec<RoomMember> {
         .collect()
 }
 
-/// Current activities in the caller's rooms, and finished ones they took part in.
+/// Current activities in the caller's rooms, and finished ones they took part in
+/// until the room returns to the lobby.
 fn visible_room_activities(ctx: &ViewContext) -> Vec<RoomActivity> {
     let own = own_player_ids(ctx);
     current_room_ids(ctx)
@@ -188,10 +191,11 @@ fn visible_room_activities(ctx: &ViewContext) -> Vec<RoomActivity> {
         .flat_map(|id| ctx.db.room_activity().room_id().filter(id))
         .filter(|ra| {
             matches!(ra.status, RoomActivityStatus::Viewing | RoomActivityStatus::InProgress)
-                || ctx.db.activity_participant()
-                    .room_activity_id()
-                    .filter(ra.id)
-                    .any(|p| own.contains(&p.player_id))
+                || (ctx.db.closed_room_activity().room_activity_id().find(ra.id).is_none()
+                    && ctx.db.activity_participant()
+                        .room_activity_id()
+                        .filter(ra.id)
+                        .any(|p| own.contains(&p.player_id)))
         })
         .collect()
 }

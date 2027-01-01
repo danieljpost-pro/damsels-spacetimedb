@@ -12,7 +12,9 @@ use spacetimedb::{reducer, ReducerContext, Table};
 use crate::models::activity::activity;
 use crate::models::player::{player, Player};
 use crate::models::room::room_member;
-use crate::models::room_activity::{room_activity, activity_participant, RoomActivity, ActivityParticipant};
+use crate::models::room_activity::{
+    activity_participant, closed_room_activity, room_activity, ActivityParticipant, ClosedRoomActivity, RoomActivity,
+};
 use crate::models::player_activity::{player_activity, player_not_wanted_activity, PlayerActivity, PlayerNotWantedActivity};
 use crate::models::enums::{ActivityStatus, RoomActivityStatus};
 use crate::reducers::auth::require_user;
@@ -368,6 +370,27 @@ pub fn complete_room_activity(
     
     log::info!("Activity {} completed in room {} by player {}. {} participants awarded {} XP each.", 
         room_act.activity_id, room_id, player.id, participant_count, xp_reward);
+    Ok(())
+}
+
+/// Take the whole room from the completion screen back to the lobby.
+///
+/// Closes the room's finished activities, which removes them from everyone's
+/// view. Does nothing if there are none, so several members may call it at once.
+/// An activity being viewed or in progress is not affected.
+#[reducer]
+pub fn return_to_lobby(ctx: &ReducerContext, player_id: u64, room_id: u64) -> Result<(), String> {
+    let player = get_user_player(ctx, player_id)?;
+    verify_room_membership(ctx, player.id, room_id)?;
+    
+    let closed = ctx.db.closed_room_activity();
+    for room_act in ctx.db.room_activity().room_id().filter(&room_id) {
+        if room_act.status == RoomActivityStatus::Completed
+            && closed.room_activity_id().find(&room_act.id).is_none()
+        {
+            closed.insert(ClosedRoomActivity { room_activity_id: room_act.id });
+        }
+    }
     Ok(())
 }
 

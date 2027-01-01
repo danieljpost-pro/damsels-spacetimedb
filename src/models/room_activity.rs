@@ -39,6 +39,16 @@ pub struct RoomActivity {
     pub completed_at: Option<Timestamp>,
 }
 
+/// A completed RoomActivity whose room has returned to the lobby.
+///
+/// Kept apart from `RoomActivity` because clients receive that type, so adding
+/// a column to it would break the ones already connected.
+#[table(accessor = closed_room_activity)]
+pub struct ClosedRoomActivity {
+    #[primary_key]
+    pub room_activity_id: u64,
+}
+
 /// A Player participating in a RoomActivity.
 ///
 /// Created when activity moves to InProgress. Records all room members

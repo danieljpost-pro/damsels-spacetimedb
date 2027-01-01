@@ -27,6 +27,6 @@ pub use equipment::{ActivityEquipment, Equipment};
 pub use player_activity::{PlayerActivity, PlayerNotWantedActivity, PlayerUnlockedActivity, PrerequisiteVouch};
 pub use player_history::PlayerHistory;
 pub use room::{Invitation, Room, RoomInvitation, RoomMember};
-pub use room_activity::{ActivityParticipant, RoomActivity};
+pub use room_activity::{ActivityParticipant, ClosedRoomActivity, RoomActivity};
 pub use session::Session;
 

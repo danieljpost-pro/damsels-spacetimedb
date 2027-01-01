@@ -233,6 +233,7 @@ Handles the lifecycle of activities within a room session:
 | `random_room_activity` | `player_id, room_id` | Weighted random selection (favors highly-rated) |
 | `start_room_activity` | `player_id, room_id` | Start the viewed activity (records participants) |
 | `complete_room_activity` | `player_id, room_id` | Complete activity, award XP to participants still in the room |
+| `return_to_lobby` | `player_id, room_id` | Take the whole room from the completion screen back to the lobby |
 | `cancel_room_activity` | `player_id, room_id` | Cancel and return to lobby |
 | `get_room_activity_state` | `player_id, room_id` | Debug: log current activity state |
 | `mark_activity_not_wanted` | `player_id, activity_id` | Mark activity as "not wanted" |
