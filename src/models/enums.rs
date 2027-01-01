@@ -24,6 +24,11 @@ pub enum PlayerRole {
     Observer,
     /// Photographer — documents the activity.
     Photographer,
+    // Stored rows refer to roles by position, so only ever add at the end
+    /// Parent — checks that activities are done. Only for marked accounts.
+    Parent,
+    /// Child — does the activities and earns the XP.
+    Child,
 }
 
 /// Status of an Activity for a specific Player.

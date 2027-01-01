@@ -13,10 +13,12 @@ use crate::models::admin::{
     activity_stats, admin_log, admin_log_head, module_owner, site, site_secret, suspended_user, AdminLog,
     AdminLogHead, Site, SiteSecret, SuspendedUser,
 };
+use crate::models::enums::PlayerRole;
 use crate::models::equipment::{activity_equipment, equipment};
+use crate::models::family::{game_settings, parent_account, GameSettings, ParentAccount};
 use crate::models::player::player_category_preference;
 use crate::models::player_activity::player_not_wanted_activity;
-use crate::models::room::{occupied_room, room, room_member};
+use crate::models::room::{occupied_room, room, room_member, RoomMember};
 use crate::models::user::{user, user_category_preference, User};
 use crate::reducers::activity::{refresh_activity_for_online_players, update_listing};
 use crate::reducers::auth::{insert_user, release_identity, require_user};
@@ -84,6 +86,23 @@ pub fn owner_set_site_secret(ctx: &ReducerContext, key: Vec<u8>) -> Result<(), S
     }
     ctx.db.site_secret().id().delete(&0);
     ctx.db.site_secret().insert(SiteSecret { id: 0, key });
+    Ok(())
+}
+
+/// Set how this site plays. Done once, when it is set up.
+#[reducer]
+pub fn owner_set_game(
+    ctx: &ReducerContext,
+    roles: Vec<PlayerRole>,
+    xp_ttl_seconds: Option<u64>,
+) -> Result<(), String> {
+    require_owner(ctx)?;
+    if roles.is_empty() {
+        return Err("A game needs at least one role".to_string());
+    }
+    check_xp_lifetime(xp_ttl_seconds)?;
+    ctx.db.game_settings().id().delete(&0);
+    ctx.db.game_settings().insert(GameSettings { id: 0, roles, xp_ttl_seconds });
     Ok(())
 }
 
@@ -582,6 +601,32 @@ pub fn admin_set_role(ctx: &ReducerContext, user_id: u64, role: UserRole) -> Res
     Ok(())
 }
 
+/// Let a user take the Parent role, or stop them. Any room they are in as a
+/// parent then sees them as a child.
+#[reducer]
+pub fn admin_set_parent(ctx: &ReducerContext, user_id: u64, parent: bool) -> Result<(), String> {
+    let admin = require_admin(ctx)?;
+    let target = ctx.db.user().id().find(&user_id).ok_or("User not found")?;
+    if ctx.db.parent_account().user_id().find(&user_id).is_some() == parent {
+        return Ok(());
+    }
+    if parent {
+        ctx.db.parent_account().insert(ParentAccount { user_id });
+    } else {
+        ctx.db.parent_account().user_id().delete(&user_id);
+        let seats: Vec<RoomMember> = ctx.db.player().user_id().filter(&user_id)
+            .flat_map(|p| ctx.db.room_member().player_id().filter(p.id))
+            .filter(|seat| seat.role == PlayerRole::Parent)
+            .collect();
+        for seat in seats {
+            ctx.db.room_member().id().update(RoomMember { role: PlayerRole::Child, ..seat });
+        }
+    }
+    let action = if parent { "user.parent" } else { "user.not-parent" };
+    record(ctx, &admin.username, action, target.username);
+    Ok(())
+}
+
 /// Suspend a user, which signs them out everywhere, or let them back in.
 #[reducer]
 pub fn admin_set_suspended(ctx: &ReducerContext, user_id: u64, suspended: bool) -> Result<(), String> {
@@ -613,6 +658,35 @@ pub fn admin_close_room(ctx: &ReducerContext, room_id: u64) -> Result<(), String
     let detail = format!("{} ({})", target.name, target.code);
     shut_room(ctx, target);
     record(ctx, &admin.username, "room.close", detail);
+    Ok(())
+}
+
+// =============================================================================
+// How long XP lasts
+// =============================================================================
+
+fn check_xp_lifetime(seconds: Option<u64>) -> Result<(), String> {
+    const YEAR: u64 = 366 * 24 * 60 * 60;
+    match seconds {
+        Some(s) if s == 0 || s > YEAR => Err("XP can last from 1 second to 366 days".to_string()),
+        _ => Ok(()),
+    }
+}
+
+/// Change how long XP lasts, or make it last for ever. XP already earned keeps
+/// the time it was given.
+#[reducer]
+pub fn admin_set_xp_lifetime(ctx: &ReducerContext, seconds: Option<u64>) -> Result<(), String> {
+    let admin = require_admin(ctx)?;
+    check_xp_lifetime(seconds)?;
+    let old = ctx.db.game_settings().id().find(&0).ok_or("XP does not expire on this site")?;
+    if old.xp_ttl_seconds == seconds {
+        return Ok(());
+    }
+    let text = |s: Option<u64>| s.map_or("for ever".to_string(), |s| format!("{s} seconds"));
+    let detail = format!("XP lasts {} → {}", text(old.xp_ttl_seconds), text(seconds));
+    ctx.db.game_settings().id().update(GameSettings { xp_ttl_seconds: seconds, ..old });
+    record(ctx, &admin.username, "settings.xp-lifetime", detail);
     Ok(())
 }
 

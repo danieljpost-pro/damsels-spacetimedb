@@ -15,6 +15,7 @@ use crate::models::enums::ActivityStatus;
 use crate::models::session::session;
 use crate::models::user::user;
 use crate::reducers::auth::require_user;
+use crate::reducers::family::require_parent_of;
 use crate::{Activity, Player};
 
 /// Helper: Get a player that belongs to the authenticated user.
@@ -96,6 +97,7 @@ pub fn start_activity(ctx: &ReducerContext, player_id: u64, activity_id: u64) ->
 /// # Permissions
 /// - Players can vouch for other players in the same room
 /// - Cannot vouch for yourself
+/// - On a site that has parents, only they can vouch
 #[reducer]
 pub fn vouch_for_player(
     ctx: &ReducerContext,
@@ -113,6 +115,8 @@ pub fn vouch_for_player(
     if !players_in_same_room(ctx, player.id, recipient_id) {
         return Err("Cannot vouch for player not in your room".to_string());
     }
+    
+    require_parent_of(ctx, player.id, recipient_id)?;
     
     // Verify activity exists
     ctx.db.activity().id().find(&activity_id)
@@ -466,9 +470,15 @@ fn refresh_unlocked(ctx: &ReducerContext, player_id: u64, only: Option<u64>) {
         .collect();
     let vouched: BTreeSet<u64> = progress.iter().filter(|pa| pa.vouched).map(|pa| pa.activity_id).collect();
     
+    // Where XP expires, an activity can be done again but stays known
+    let ever_completed: BTreeSet<u64> = progress.iter()
+        .filter(|pa| pa.completed_at.is_some() || pa.status == ActivityStatus::Completed)
+        .map(|pa| pa.activity_id)
+        .collect();
+    
     // Activities with a prerequisite that this player has yet to complete
     let blocked: BTreeSet<u64> = ctx.db.activity_prerequisite().iter()
-        .filter(|p| !completed.contains(&p.prerequisite_id) && !vouched.contains(&p.activity_id))
+        .filter(|p| !ever_completed.contains(&p.prerequisite_id) && !vouched.contains(&p.activity_id))
         .map(|p| p.activity_id)
         .collect();
     

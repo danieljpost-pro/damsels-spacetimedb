@@ -1,0 +1,207 @@
+{
+  "description": "Seed users for the Chores site. Same structure as the Damsels file",
+  "version": "1.0.0",
+  "generated": "2027-01-01",
+  "notes": {
+    "category_ids": {
+      "safe": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "adult": []
+    },
+    "passwords_note": "These passwords are public. Reset them on the admin page before strangers can reach the site",
+    "category_names": {
+      "1": "Kitchen",
+      "2": "Bedroom",
+      "3": "Bathroom",
+      "4": "Laundry",
+      "5": "Living Areas",
+      "6": "Outdoors",
+      "7": "Pets & Plants",
+      "8": "School & Self",
+      "9": "Rewards"
+    }
+  },
+  "users": [
+    {
+      "id": 100,
+      "username": "dad",
+      "password": "test123",
+      "role": "Player",
+      "category_preferences": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 101,
+      "username": "boy",
+      "password": "test123",
+      "role": "Player",
+      "category_preferences": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 102,
+      "username": "girl",
+      "password": "test123",
+      "role": "Player",
+      "category_preferences": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 103,
+      "username": "kid",
+      "password": "test123",
+      "role": "Player",
+      "category_preferences": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 104,
+      "username": "kid2",
+      "password": "test123",
+      "role": "Player",
+      "category_preferences": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    }
+  ],
+  "players": [
+    {
+      "id": 100,
+      "user_id": 100,
+      "username": "dad",
+      "xp": 0,
+      "category_preferences": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 101,
+      "user_id": 101,
+      "username": "boy",
+      "xp": 0,
+      "category_preferences": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 102,
+      "user_id": 102,
+      "username": "girl",
+      "xp": 0,
+      "category_preferences": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 103,
+      "user_id": 103,
+      "username": "kid",
+      "xp": 0,
+      "category_preferences": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "id": 104,
+      "user_id": 104,
+      "username": "kid2",
+      "xp": 0,
+      "category_preferences": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    }
+  ]
+}

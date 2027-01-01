@@ -114,7 +114,7 @@ Room                           RoomMember                    RoomInvitation
 └─────────────────┘                                         │ accepted_by?    │
                                                             └─────────────────┘
 
-PlayerRole = Top | Bottom | Observer | Photographer
+PlayerRole = Top | Bottom | Observer | Photographer | Parent | Child
 ```
 
 ### Adult Mode
@@ -156,6 +156,35 @@ ActivityPrerequisite                              ActivityEquipment
 │ vouch_count     │                              │ notes?          │
 └─────────────────┘                              └─────────────────┘
 ```
+
+### Two Games, One Module
+
+The same module runs Damsels and Chores, each in its own database. The table
+`game_settings` makes the difference. It is empty in Damsels, which means the four
+original roles and XP that lasts for ever. Chores has one row, from
+`seed_data/chores/settings.json`:
+
+| | Damsels | Chores |
+|---|---|---|
+| Roles | Top, Bottom, Observer, Photographer | Parent, Child |
+| Who completes an activity or vouches | Anyone in the room | Only a Parent in the room |
+| XP | Lasts for ever | Expires, after 24 hours unless an admin changes it |
+| Doing an activity again | Earns nothing | Earns XP again once the earlier XP has expired |
+
+- **Parents**: only accounts in `parent_account` can take the role. An admin decides
+  who is one. Parents earn no XP and do not limit what the room can do.
+- **Expiry**: each completion adds an `xp_grant` that the database runs at its end
+  (`expire_xp`). It takes the XP away and makes the activity available again.
+  Activities that need more XP than the player has left are locked again. What a
+  finished activity unlocked as a prerequisite stays unlocked.
+- **Rewards** are ordinary activities with `xp_required` above 0 and `xp_reward` 0.
+  They do not use XP up.
+- **Several children in a room** share what they do: everyone must have the activity
+  unlocked, and everyone earns its XP.
+
+New roles must be added at the end of `PlayerRole`, as the database stores their
+position. Publishing such a change disconnects everyone once; see
+[Publishing](../damsels-pingora/README.md#publishing-new-game-code).
 
 ## Reducer API Reference
 
@@ -199,6 +228,16 @@ signs a statement that these reducers accept (`src/signed.rs`).
 | `initialize_unlocked_activities` | `player_id` | Populate unlocked activities table |
 | `acknowledge_new_activities` | `player_id` | Mark new activities as seen |
 | `rate_activity` | `player_id, activity_id, rating` | Rate a completed activity (1-5 stars) |
+
+### Parents (`family.rs`)
+
+Only for a Parent in the room.
+
+| Reducer | Arguments | Description |
+|---------|-----------|-------------|
+| `set_room_timer` | `player_id, room_id, seconds` | Start a countdown that everyone in the room sees, or replace it |
+| `clear_room_timer` | `player_id, room_id` | Stop it. Completing or cancelling the activity does too |
+| `set_room_dice` | `player_id, room_id, enabled` | Turn "Choose For Me" on or off for the room. It starts on |
 
 ### Category Preferences (`preferences.rs`)
 
@@ -256,7 +295,7 @@ Handles the lifecycle of activities within a room session:
 | `mark_activity_not_wanted` | `player_id, activity_id` | Mark activity as "not wanted" |
 | `unmark_activity_not_wanted` | `player_id, activity_id` | Remove activity from not-wanted list |
 
-**Participant Recording**: When an activity starts, all room members are recorded as `ActivityParticipant` with their current role. On completion, each participant earns the activity's XP reward. Repeating an activity earns nothing.
+**Participant Recording**: When an activity starts, all room members are recorded as `ActivityParticipant` with their current role. On completion, each participant earns the activity's XP reward. Repeating an activity earns nothing while the XP from the last time still counts.
 
 ### "Not Wanted" Activities
 
@@ -312,6 +351,8 @@ change is recorded in `admin_log`.
 | `admin_create_equipment`, `admin_update_equipment`, `admin_delete_equipment` | Equipment |
 | `admin_add_activity_equipment`, `admin_remove_activity_equipment` | Equipment of an activity |
 | `admin_set_role`, `admin_set_suspended` | Users. The last admin is protected |
+| `admin_set_parent` | Who may enter as Parent. Taking it away makes them a Child at once |
+| `admin_set_xp_lifetime` | How long XP lasts, for later completions. Only where `game_settings` has a row |
 | `admin_close_room` | Send everyone out of a room |
 | `admin_set_site`, `admin_delete_site` | Adult mode per domain |
 
@@ -325,7 +366,8 @@ damsels-spacetimedb/
 ├── Cargo.toml              # Dependencies
 ├── seed_data/
 │   ├── activities_and_equipment.json  # Starting activities
-│   └── users_and_players.json         # Demo users
+│   ├── users_and_players.json         # Demo users
+│   └── chores/                        # The same for Chores, and its settings
 └── src/
     ├── lib.rs              # Module entry point
     ├── admin.rs            # Reducers behind the admin page
@@ -339,6 +381,7 @@ damsels-spacetimedb/
     │   ├── enums.rs        # Enum definitions
     │   ├── user.rs         # User table
     │   ├── admin.rs        # Sites, suspensions, change history, counters
+    │   ├── family.rs       # Game settings, parents, expiring XP, timer, dice switch
     │   ├── player.rs       # Player table
     │   ├── room.rs         # Room, RoomMember, RoomInvitation
     │   ├── activity.rs     # Activity, Category, Prerequisite
@@ -352,6 +395,7 @@ damsels-spacetimedb/
         ├── player.rs       # Room operations
         ├── room.rs         # Additional room management
         ├── activity.rs     # Activity system
+        ├── family.rs       # Parents, expiring XP, timer, dice switch
         ├── room_activity.rs # Room activity selection & completion
         ├── preferences.rs  # Category preference management
         └── lifecycle.rs    # Connection lifecycle
@@ -406,6 +450,7 @@ SELECT * FROM my_user_category_preference
 SELECT * FROM my_player_activity
 SELECT * FROM my_unlocked_activity
 SELECT * FROM my_room_invitation          -- rooms they own
+SELECT * FROM my_parent_account           -- a row if they may enter as Parent
 -- Shared with people in the same room
 SELECT * FROM visible_player
 SELECT * FROM visible_player_category_preference
@@ -414,6 +459,8 @@ SELECT * FROM visible_room
 SELECT * FROM visible_room_member
 SELECT * FROM visible_room_activity
 SELECT * FROM visible_activity_participant
+SELECT * FROM visible_room_timer
+SELECT * FROM visible_room_without_dice
 SELECT * FROM room_available_activity     -- what the whole room can do
 ```
 
