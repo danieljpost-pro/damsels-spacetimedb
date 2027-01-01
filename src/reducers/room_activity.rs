@@ -17,9 +17,10 @@ use crate::models::room_activity::{
     ActivityUnderWay, ClosedRoomActivity, RoomActivity,
 };
 use crate::models::player_activity::{player_activity, player_not_wanted_activity, PlayerActivity, PlayerNotWantedActivity};
-use crate::models::enums::{ActivityStatus, RoomActivityStatus};
+use crate::models::enums::{ActivityStatus, PlayerRole, RoomActivityStatus};
 use crate::models::admin::{activity_stats, ActivityStats};
 use crate::reducers::auth::require_user;
+use crate::reducers::family::{clear_timer, require_dice, require_parent, schedule_expiry};
 use crate::reducers::seats::drop_room_activity;
 use crate::reducers::activity::refresh_unlocked_activities;
 use crate::rules::{pick_weighted, room_available_activity_ids};
@@ -138,6 +139,7 @@ pub fn select_room_activity(
 ///
 /// # Errors
 /// - Player not in room
+/// - A parent has turned the dice off
 /// - No activities available to the whole room
 /// - Another activity already in progress
 #[reducer]
@@ -148,6 +150,7 @@ pub fn random_room_activity(
 ) -> Result<(), String> {
     let player = get_user_player(ctx, player_id)?;
     verify_room_membership(ctx, player.id, room_id)?;
+    require_dice(ctx, room_id)?;
     
     // Check for existing in-progress activity
     if let Some(existing) = get_active_room_activity(ctx, room_id) {
@@ -284,6 +287,7 @@ pub fn start_room_activity(
 ///
 /// # Errors
 /// - Player not in room
+/// - Player is not a parent, on a site that has parents
 /// - No activity currently in progress
 #[reducer]
 pub fn complete_room_activity(
@@ -293,6 +297,7 @@ pub fn complete_room_activity(
 ) -> Result<(), String> {
     let player = get_user_player(ctx, player_id)?;
     verify_room_membership(ctx, player.id, room_id)?;
+    require_parent(ctx, player.id, room_id)?;
     
     // Get current in-progress activity
     let room_act = get_active_room_activity(ctx, room_id)
@@ -315,6 +320,7 @@ pub fn complete_room_activity(
         ..room_act.clone()
     });
     ctx.db.activity_under_way().room_activity_id().delete(&room_act.id);
+    clear_timer(ctx, room_id);
     match ctx.db.activity_stats().activity_id().find(&act.id) {
         Some(stats) => {
             ctx.db.activity_stats().activity_id().update(ActivityStats { completed: stats.completed + 1, ..stats });
@@ -340,9 +346,11 @@ pub fn complete_room_activity(
             .filter(&participant.player_id)
             .find(|pa| pa.activity_id == room_act.activity_id);
         
-        // A repeat earns nothing and keeps the original completion record
-        let is_repeat = progress.as_ref().is_some_and(|pa| pa.status == ActivityStatus::Completed);
-        let xp_earned = if is_repeat { 0 } else { xp_reward };
+        // A repeat earns nothing and keeps the original completion record.
+        // Parents only check that it was done
+        let earns_nothing = participant.role == PlayerRole::Parent
+            || progress.as_ref().is_some_and(|pa| pa.status == ActivityStatus::Completed);
+        let xp_earned = if earns_nothing { 0 } else { xp_reward };
         
         ctx.db.activity_participant().id().update(ActivityParticipant {
             xp_earned,
@@ -350,7 +358,7 @@ pub fn complete_room_activity(
             ..participant.clone()
         });
         
-        if is_repeat {
+        if earns_nothing {
             continue;
         }
         
@@ -365,6 +373,7 @@ pub fn complete_room_activity(
             log::info!("Player {} earned {} XP (now has {} XP)", 
                 participant.player_id, xp_earned, new_xp);
         }
+        schedule_expiry(ctx, participant.player_id, act.id, xp_earned);
         
         if let Some(pa) = progress {
             // Update to completed

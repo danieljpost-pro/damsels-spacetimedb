@@ -9,7 +9,7 @@ use spacetimedb::{Identity, LocalReadOnly};
 
 use crate::models::activity::{activity_listing__view, category__view};
 use crate::models::admin::site__view;
-use crate::models::enums::ActivityStatus;
+use crate::models::enums::{ActivityStatus, PlayerRole};
 use crate::models::player::{player__view, player_category_preference__view};
 use crate::models::player_activity::{
     player_activity__view, player_not_wanted_activity__view, player_unlocked_activity__view,
@@ -17,6 +17,21 @@ use crate::models::player_activity::{
 use crate::models::room::room_member__view;
 use crate::models::session::session__view;
 use crate::models::user::user__view;
+
+/// The roles of a site without `GameSettings`.
+pub const ORIGINAL_ROLES: [PlayerRole; 4] =
+    [PlayerRole::Top, PlayerRole::Bottom, PlayerRole::Observer, PlayerRole::Photographer];
+
+/// Whether someone may take a role on a site that offers `roles`.
+pub fn may_take_role(roles: &[PlayerRole], role: PlayerRole, is_parent: bool) -> Result<(), String> {
+    if !roles.contains(&role) {
+        return Err("That role does not exist here".to_string());
+    }
+    if role == PlayerRole::Parent && !is_parent {
+        return Err("Only a parent's account can enter as a parent".to_string());
+    }
+    Ok(())
+}
 
 /// What one room member contributes to the shared activity list.
 #[derive(Default)]
@@ -91,11 +106,13 @@ pub fn room_owner<T: Ord>(current: u64, seats: impl IntoIterator<Item = (T, u64,
 }
 
 /// Activities the whole room can do. The lobby list, "Choose for me" and
-/// selecting an activity all use this, so they cannot disagree.
+/// selecting an activity all use this, so they cannot disagree. Parents do not
+/// take part, so their own XP and preferences do not count.
 pub fn room_available_activity_ids(db: &LocalReadOnly, room_id: u64) -> Vec<u64> {
     let members: Vec<MemberRules> = db.room_member()
         .room_id()
         .filter(&room_id)
+        .filter(|seat| seat.role != PlayerRole::Parent)
         .map(|seat| MemberRules {
             unlocked: db.player_unlocked_activity()
                 .player_id()
@@ -240,6 +257,23 @@ mod tests {
     fn empty_room_and_unknown_activity_share_nothing() {
         assert!(shared_activity_ids(&[], category).is_empty());
         assert!(shared_activity_ids(&[member(&[99], &[], &[])], category).is_empty());
+    }
+
+    #[test]
+    fn roles_are_limited_to_the_site_and_parents_to_marked_accounts() {
+        use PlayerRole::{Child, Parent, Top};
+        let family = [Parent, Child];
+        assert!(may_take_role(&family, Child, false).is_ok());
+        assert!(may_take_role(&family, Child, true).is_ok());
+        assert!(may_take_role(&family, Parent, true).is_ok());
+        assert!(may_take_role(&family, Parent, false).is_err());
+        assert!(may_take_role(&family, Top, true).is_err());
+        for role in ORIGINAL_ROLES {
+            assert!(may_take_role(&ORIGINAL_ROLES, role, false).is_ok());
+        }
+        for role in family {
+            assert!(may_take_role(&ORIGINAL_ROLES, role, true).is_err());
+        }
     }
 
     #[test]

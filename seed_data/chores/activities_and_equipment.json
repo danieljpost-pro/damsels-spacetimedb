@@ -1,0 +1,972 @@
+{
+  "description": "Seed data for the Chores site: categories, chores, rewards, prerequisites and equipment. Same structure as the Damsels file",
+  "version": "1.0.0",
+  "generated": "2027-01-01",
+  "categories": [
+    {
+      "id": 1,
+      "adult": false,
+      "name": "Kitchen",
+      "description": "Meals, dishes and keeping the kitchen clean",
+      "display_order": 1
+    },
+    {
+      "id": 2,
+      "adult": false,
+      "name": "Bedroom",
+      "description": "Your own room and your own things",
+      "display_order": 2
+    },
+    {
+      "id": 3,
+      "adult": false,
+      "name": "Bathroom",
+      "description": "Sinks, mirrors, towels and the floor",
+      "display_order": 3
+    },
+    {
+      "id": 4,
+      "adult": false,
+      "name": "Laundry",
+      "description": "From the basket back into the drawer",
+      "display_order": 4
+    },
+    {
+      "id": 5,
+      "adult": false,
+      "name": "Living Areas",
+      "description": "The rooms that everybody shares",
+      "display_order": 5
+    },
+    {
+      "id": 6,
+      "adult": false,
+      "name": "Outdoors",
+      "description": "Garden, bins and the car",
+      "display_order": 6
+    },
+    {
+      "id": 7,
+      "adult": false,
+      "name": "Pets & Plants",
+      "description": "Everyone who cannot ask for dinner",
+      "display_order": 7
+    },
+    {
+      "id": 8,
+      "adult": false,
+      "name": "School & Self",
+      "description": "Homework, reading and getting ready",
+      "display_order": 8
+    },
+    {
+      "id": 9,
+      "adult": false,
+      "name": "Rewards",
+      "description": "Unlocked while you have enough XP",
+      "display_order": 9
+    }
+  ],
+  "equipment": [
+    {
+      "id": 1,
+      "name": "Dish soap",
+      "description": "For hand washing dishes"
+    },
+    {
+      "id": 2,
+      "name": "Sponge",
+      "description": "A clean one"
+    },
+    {
+      "id": 3,
+      "name": "Broom and dustpan",
+      "description": "For hard floors"
+    },
+    {
+      "id": 4,
+      "name": "Vacuum cleaner",
+      "description": "Ask how to empty it first"
+    },
+    {
+      "id": 5,
+      "name": "Microfiber cloth",
+      "description": "For dusting and mirrors"
+    },
+    {
+      "id": 6,
+      "name": "Spray cleaner",
+      "description": "Ask a parent before you use it"
+    },
+    {
+      "id": 7,
+      "name": "Laundry basket",
+      "description": "One for each load"
+    },
+    {
+      "id": 8,
+      "name": "Laundry detergent",
+      "description": "A parent measures it the first time"
+    },
+    {
+      "id": 9,
+      "name": "Trash bags",
+      "description": "The size that fits the bin"
+    },
+    {
+      "id": 10,
+      "name": "Watering can",
+      "description": "Small enough to carry when full"
+    },
+    {
+      "id": 11,
+      "name": "Garden gloves",
+      "description": "Your own size"
+    },
+    {
+      "id": 12,
+      "name": "Rake",
+      "description": "For leaves"
+    },
+    {
+      "id": 13,
+      "name": "Bucket",
+      "description": "For warm water"
+    },
+    {
+      "id": 14,
+      "name": "Mop",
+      "description": "Wring it out well"
+    },
+    {
+      "id": 15,
+      "name": "Toilet brush",
+      "description": "Stays in the bathroom"
+    },
+    {
+      "id": 16,
+      "name": "Pet food",
+      "description": "And the right scoop"
+    },
+    {
+      "id": 17,
+      "name": "Leash",
+      "description": "Check the clip before you go"
+    }
+  ],
+  "activities": [
+    {
+      "id": 1,
+      "category_id": 1,
+      "kind": "Skill",
+      "name": "Clear the Table",
+      "description": "Take everything off the table after a meal.",
+      "instructions": "Carry plates and cups to the kitchen, one or two at a time.\nScrape leftovers into the bin.\nWipe the table with a damp sponge.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 5
+    },
+    {
+      "id": 2,
+      "category_id": 1,
+      "kind": "Skill",
+      "name": "Set the Table",
+      "description": "Get the table ready for everyone.",
+      "instructions": "Count who is eating.\nPut out a plate, a cup, a fork, a knife and a napkin for each person.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 5
+    },
+    {
+      "id": 3,
+      "category_id": 1,
+      "kind": "Skill",
+      "name": "Empty the Dishwasher",
+      "description": "Put the clean dishes away.",
+      "instructions": "Check that the dishes are clean and cool.\nEmpty the bottom rack first, so that nothing drips on it.\nAsk a parent to put sharp knives away.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 10
+    },
+    {
+      "id": 4,
+      "category_id": 1,
+      "kind": "Activity",
+      "name": "Wash the Dishes",
+      "description": "Wash, rinse and dry what does not go in the dishwasher.",
+      "instructions": "Fill the sink with warm water and a little soap.\nWash glasses first and pans last.\nRinse, dry and put everything away.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 15
+    },
+    {
+      "id": 5,
+      "category_id": 1,
+      "kind": "Activity",
+      "name": "Sweep the Kitchen",
+      "description": "Get the crumbs off the floor.",
+      "instructions": "Move the chairs out.\nSweep from the walls to the middle.\nUse the dustpan and put the chairs back.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 10
+    },
+    {
+      "id": 6,
+      "category_id": 1,
+      "kind": "Activity",
+      "name": "Mop the Kitchen",
+      "description": "Leave the floor shiny.",
+      "instructions": "Sweep first.\nMop from the far corner to the door.\nTell everyone that the floor is wet.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 20
+    },
+    {
+      "id": 7,
+      "category_id": 1,
+      "kind": "Activity",
+      "name": "Help Cook Dinner",
+      "description": "Be the cook's assistant.",
+      "instructions": "Wash your hands.\nAsk the cook which jobs are yours.\nA grown-up handles the stove, the oven and sharp knives.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 20
+    },
+    {
+      "id": 8,
+      "category_id": 2,
+      "kind": "Skill",
+      "name": "Make Your Bed",
+      "description": "A tidy bed in two minutes.",
+      "instructions": "Pull the sheet flat.\nStraighten the blanket.\nPut the pillow on top.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 5
+    },
+    {
+      "id": 9,
+      "category_id": 2,
+      "kind": "Skill",
+      "name": "Pick Up Your Floor",
+      "description": "Nothing left on the floor.",
+      "instructions": "Put toys in their place, clothes in the basket and trash in the bin.\nLook under the bed too.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 10
+    },
+    {
+      "id": 10,
+      "category_id": 2,
+      "kind": "Activity",
+      "name": "Dust Your Room",
+      "description": "Shelves, desk and windowsill.",
+      "instructions": "Take things off one shelf at a time.\nWipe with a dry cloth, from top to bottom.\nPut everything back.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 10
+    },
+    {
+      "id": 11,
+      "category_id": 2,
+      "kind": "Activity",
+      "name": "Vacuum Your Room",
+      "description": "Every corner, and under the bed.",
+      "instructions": "Pick up your floor first.\nVacuum slowly, in straight lines.\nWind up the cord.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 15
+    },
+    {
+      "id": 12,
+      "category_id": 2,
+      "kind": "Activity",
+      "name": "Deep Clean Your Room",
+      "description": "The whole room, as if visitors are coming.",
+      "instructions": "Tidy the desk, the drawers and the closet.\nFill a bag with things you no longer need.\nDust first and vacuum last.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 35
+    },
+    {
+      "id": 13,
+      "category_id": 3,
+      "kind": "Skill",
+      "name": "Hang Up the Towels",
+      "description": "So they dry and smell good.",
+      "instructions": "Hang every towel flat.\nPut wet ones that are due for a wash in the laundry basket.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 5
+    },
+    {
+      "id": 14,
+      "category_id": 3,
+      "kind": "Activity",
+      "name": "Clean the Sink and Mirror",
+      "description": "No more toothpaste spots.",
+      "instructions": "Clear the edge of the sink.\nWipe the sink, then the tap.\nUse a clean, dry cloth on the mirror.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 10
+    },
+    {
+      "id": 15,
+      "category_id": 3,
+      "kind": "Activity",
+      "name": "Clean the Toilet",
+      "description": "The job that earns respect.",
+      "instructions": "Put on gloves.\nBrush the inside, all the way under the rim.\nWipe the seat and the outside.\nWash your hands well.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 25
+    },
+    {
+      "id": 16,
+      "category_id": 3,
+      "kind": "Activity",
+      "name": "Restock the Bathroom",
+      "description": "Nobody should run out of toilet paper.",
+      "instructions": "Check toilet paper, soap and clean towels.\nFill up what is low.\nTell a parent what to buy.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 5
+    },
+    {
+      "id": 17,
+      "category_id": 4,
+      "kind": "Skill",
+      "name": "Sort the Laundry",
+      "description": "Lights, darks and towels.",
+      "instructions": "Make three piles.\nCheck every pocket.\nTurn socks the right way out.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 10
+    },
+    {
+      "id": 18,
+      "category_id": 4,
+      "kind": "Activity",
+      "name": "Run a Load of Laundry",
+      "description": "Wash it, dry it, done.",
+      "instructions": "Sort it first.\nAsk a parent which setting to use.\nMove it to the dryer or the line when it is finished.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 15
+    },
+    {
+      "id": 19,
+      "category_id": 4,
+      "kind": "Skill",
+      "name": "Match the Socks",
+      "description": "Find every pair.",
+      "instructions": "Lay all the socks out.\nRoll each pair together.\nPut the lonely ones in the lost sock bag.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 5
+    },
+    {
+      "id": 20,
+      "category_id": 4,
+      "kind": "Activity",
+      "name": "Fold and Put Away",
+      "description": "All the way into the drawer.",
+      "instructions": "Fold shirts, trousers and towels.\nMake a pile for each person.\nPut your own pile away.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 15
+    },
+    {
+      "id": 21,
+      "category_id": 5,
+      "kind": "Skill",
+      "name": "Ten Minute Tidy",
+      "description": "Race the clock in the living room.",
+      "instructions": "Ask a parent to start a timer for ten minutes.\nPut back everything that belongs somewhere else.\nFluff the cushions.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 10
+    },
+    {
+      "id": 22,
+      "category_id": 5,
+      "kind": "Activity",
+      "name": "Dust the Living Room",
+      "description": "Shelves, tables and the TV stand.",
+      "instructions": "Dust from top to bottom.\nLift things up, do not go around them.\nNo spray on screens.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 10
+    },
+    {
+      "id": 23,
+      "category_id": 5,
+      "kind": "Activity",
+      "name": "Vacuum the Living Room",
+      "description": "Carpets, corners and under the cushions.",
+      "instructions": "Pick everything up first.\nVacuum the floor, then the couch.\nWind up the cord.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 20
+    },
+    {
+      "id": 24,
+      "category_id": 5,
+      "kind": "Activity",
+      "name": "Wipe Doors and Switches",
+      "description": "The spots that every hand touches.",
+      "instructions": "Use a slightly damp cloth.\nWipe door handles, light switches and the remote.\nDry them straight away.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 10
+    },
+    {
+      "id": 25,
+      "category_id": 6,
+      "kind": "Skill",
+      "name": "Take Out the Trash",
+      "description": "Before the bin overflows.",
+      "instructions": "Tie the bag.\nTake it to the outside bin.\nPut a new bag in.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 10
+    },
+    {
+      "id": 26,
+      "category_id": 6,
+      "kind": "Skill",
+      "name": "Sort the Recycling",
+      "description": "Paper, glass, metal and plastic.",
+      "instructions": "Rinse what is sticky.\nFlatten boxes.\nPut each thing in the right bin.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 10
+    },
+    {
+      "id": 27,
+      "category_id": 6,
+      "kind": "Activity",
+      "name": "Bins to the Curb",
+      "description": "Out tonight, back in tomorrow.",
+      "instructions": "Check which bins go out this week.\nRoll them to the curb with the handles facing the house.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 10
+    },
+    {
+      "id": 28,
+      "category_id": 6,
+      "kind": "Activity",
+      "name": "Rake the Leaves",
+      "description": "One big pile. Jumping is allowed once.",
+      "instructions": "Rake towards one spot.\nFill the bags.\nPut the rake away with the teeth down.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 30
+    },
+    {
+      "id": 29,
+      "category_id": 6,
+      "kind": "Activity",
+      "name": "Pull the Weeds",
+      "description": "Only the weeds.",
+      "instructions": "Ask a parent to show you which ones.\nPull near the ground, to get the root.\nPut them in the compost.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 25
+    },
+    {
+      "id": 30,
+      "category_id": 6,
+      "kind": "Activity",
+      "name": "Wash the Car",
+      "description": "With a grown-up, on a warm day.",
+      "instructions": "Rinse first.\nWash from the roof down.\nRinse again and dry it.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 35
+    },
+    {
+      "id": 31,
+      "category_id": 7,
+      "kind": "Skill",
+      "name": "Feed the Pet",
+      "description": "On time, every time.",
+      "instructions": "Check the amount with a parent.\nFill the bowl and give fresh water.\nClose the food again.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 5
+    },
+    {
+      "id": 32,
+      "category_id": 7,
+      "kind": "Activity",
+      "name": "Walk the Dog",
+      "description": "A proper walk, not just the corner.",
+      "instructions": "Tell a parent where you are going.\nClip the leash on before you open the door.\nBring bags and use them.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 20
+    },
+    {
+      "id": 33,
+      "category_id": 7,
+      "kind": "Activity",
+      "name": "Clean the Pet's Place",
+      "description": "Cage, litter box or basket.",
+      "instructions": "Ask a parent how to do yours.\nTake out what is dirty and put in what is fresh.\nWash your hands.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 20
+    },
+    {
+      "id": 34,
+      "category_id": 7,
+      "kind": "Skill",
+      "name": "Water the Plants",
+      "description": "Not too much, not too little.",
+      "instructions": "Feel the soil with a finger.\nOnly water it if it is dry.\nWipe up drips.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 5
+    },
+    {
+      "id": 35,
+      "category_id": 8,
+      "kind": "Skill",
+      "name": "Pack Your School Bag",
+      "description": "Tonight, so that the morning is easy.",
+      "instructions": "Check tomorrow's timetable.\nPack books, homework and sports clothes.\nPut the bag by the door.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 5
+    },
+    {
+      "id": 36,
+      "category_id": 8,
+      "kind": "Activity",
+      "name": "Finish Your Homework",
+      "description": "All of it, checked.",
+      "instructions": "Put your phone away.\nDo the hardest part first.\nShow it to a parent.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 20
+    },
+    {
+      "id": 37,
+      "category_id": 8,
+      "kind": "Activity",
+      "name": "Read for 20 Minutes",
+      "description": "Any book you like.",
+      "instructions": "Ask a parent to start a timer.\nRead until it ends.\nTell someone what happened in the story.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 15
+    },
+    {
+      "id": 38,
+      "category_id": 8,
+      "kind": "Activity",
+      "name": "Practice for 20 Minutes",
+      "description": "An instrument, a sport or a language.",
+      "instructions": "Warm up.\nWork on the hard part slowly.\nFinish with something you enjoy.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 15
+    },
+    {
+      "id": 39,
+      "category_id": 8,
+      "kind": "Skill",
+      "name": "Ready for Bed on Time",
+      "description": "Teeth, pajamas, lights.",
+      "instructions": "Brush your teeth for two minutes.\nPut tomorrow's clothes out.\nBe in bed on time without being asked twice.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 10
+    },
+    {
+      "id": 40,
+      "category_id": 8,
+      "kind": "Activity",
+      "name": "Help Someone Without Being Asked",
+      "description": "See a job, do a job.",
+      "instructions": "Look around for someone who could use a hand.\nHelp them.\nLet them tell a parent about it.",
+      "video_url": null,
+      "xp_required": 0,
+      "xp_reward": 15
+    },
+    {
+      "id": 101,
+      "category_id": 9,
+      "kind": "Activity",
+      "name": "30 Minutes of Screen Time",
+      "description": "Games, shows or videos.",
+      "instructions": "Ask a parent to start a 30 minute timer.\nStop when it ends.",
+      "video_url": null,
+      "xp_required": 30,
+      "xp_reward": 0
+    },
+    {
+      "id": 102,
+      "category_id": 9,
+      "kind": "Activity",
+      "name": "Pick the Dessert",
+      "description": "Your choice tonight.",
+      "instructions": "Choose something that is in the house, or that you can help make.",
+      "video_url": null,
+      "xp_required": 40,
+      "xp_reward": 0
+    },
+    {
+      "id": 103,
+      "category_id": 9,
+      "kind": "Activity",
+      "name": "Stay Up 30 Minutes Later",
+      "description": "Tonight only.",
+      "instructions": "Be completely ready for bed first.\nAsk a parent to start a 30 minute timer.",
+      "video_url": null,
+      "xp_required": 50,
+      "xp_reward": 0
+    },
+    {
+      "id": 104,
+      "category_id": 9,
+      "kind": "Activity",
+      "name": "Choose the Family Movie",
+      "description": "Everyone watches what you pick.",
+      "instructions": "Pick something that everyone is old enough for.",
+      "video_url": null,
+      "xp_required": 60,
+      "xp_reward": 0
+    },
+    {
+      "id": 105,
+      "category_id": 9,
+      "kind": "Activity",
+      "name": "Choose Dinner",
+      "description": "You decide what is for dinner.",
+      "instructions": "Tell the cook before they start.\nA vegetable has to be in there somewhere.",
+      "video_url": null,
+      "xp_required": 75,
+      "xp_reward": 0
+    },
+    {
+      "id": 106,
+      "category_id": 9,
+      "kind": "Activity",
+      "name": "One Hour of Screen Time",
+      "description": "A whole hour.",
+      "instructions": "Ask a parent to start a one hour timer.\nStop when it ends.",
+      "video_url": null,
+      "xp_required": 80,
+      "xp_reward": 0
+    },
+    {
+      "id": 107,
+      "category_id": 9,
+      "kind": "Activity",
+      "name": "A Trip to the Park",
+      "description": "With a grown-up, this week.",
+      "instructions": "Pick the park.\nAgree on a day with a parent.",
+      "video_url": null,
+      "xp_required": 100,
+      "xp_reward": 0
+    },
+    {
+      "id": 108,
+      "category_id": 9,
+      "kind": "Activity",
+      "name": "Have a Friend Over",
+      "description": "Agree on the day together.",
+      "instructions": "Ask a parent which day works.\nTidy up together afterwards.",
+      "video_url": null,
+      "xp_required": 120,
+      "xp_reward": 0
+    },
+    {
+      "id": 109,
+      "category_id": 9,
+      "kind": "Activity",
+      "name": "Skip One Chore",
+      "description": "The golden ticket.",
+      "instructions": "Pick one chore that you do not have to do today.\nHomework does not count.",
+      "video_url": null,
+      "xp_required": 150,
+      "xp_reward": 0
+    }
+  ],
+  "activity_prerequisites": [
+    {
+      "id": 1,
+      "activity_id": 4,
+      "prerequisite_id": 1,
+      "comment": "Wash the Dishes requires Clear the Table"
+    },
+    {
+      "id": 2,
+      "activity_id": 6,
+      "prerequisite_id": 5,
+      "comment": "Mop the Kitchen requires Sweep the Kitchen"
+    },
+    {
+      "id": 3,
+      "activity_id": 11,
+      "prerequisite_id": 9,
+      "comment": "Vacuum Your Room requires Pick Up Your Floor"
+    },
+    {
+      "id": 4,
+      "activity_id": 12,
+      "prerequisite_id": 11,
+      "comment": "Deep Clean Your Room requires Vacuum Your Room"
+    },
+    {
+      "id": 5,
+      "activity_id": 12,
+      "prerequisite_id": 10,
+      "comment": "Deep Clean Your Room requires Dust Your Room"
+    },
+    {
+      "id": 6,
+      "activity_id": 18,
+      "prerequisite_id": 17,
+      "comment": "Run a Load of Laundry requires Sort the Laundry"
+    },
+    {
+      "id": 7,
+      "activity_id": 20,
+      "prerequisite_id": 19,
+      "comment": "Fold and Put Away requires Match the Socks"
+    },
+    {
+      "id": 8,
+      "activity_id": 23,
+      "prerequisite_id": 21,
+      "comment": "Vacuum the Living Room requires Ten Minute Tidy"
+    },
+    {
+      "id": 9,
+      "activity_id": 27,
+      "prerequisite_id": 25,
+      "comment": "Bins to the Curb requires Take Out the Trash"
+    },
+    {
+      "id": 10,
+      "activity_id": 33,
+      "prerequisite_id": 31,
+      "comment": "Clean the Pet's Place requires Feed the Pet"
+    },
+    {
+      "id": 11,
+      "activity_id": 106,
+      "prerequisite_id": 101,
+      "comment": "One Hour of Screen Time requires 30 Minutes of Screen Time"
+    }
+  ],
+  "activity_equipment": [
+    {
+      "id": 1,
+      "activity_id": 1,
+      "equipment_id": 2,
+      "notes": "Damp, not dripping"
+    },
+    {
+      "id": 2,
+      "activity_id": 4,
+      "equipment_id": 1,
+      "notes": "A small squirt"
+    },
+    {
+      "id": 3,
+      "activity_id": 4,
+      "equipment_id": 2,
+      "notes": "Use the soft side on non-stick pans"
+    },
+    {
+      "id": 4,
+      "activity_id": 5,
+      "equipment_id": 3,
+      "notes": "For the whole job"
+    },
+    {
+      "id": 5,
+      "activity_id": 6,
+      "equipment_id": 14,
+      "notes": "For the whole job"
+    },
+    {
+      "id": 6,
+      "activity_id": 6,
+      "equipment_id": 13,
+      "notes": "Half full of warm water"
+    },
+    {
+      "id": 7,
+      "activity_id": 10,
+      "equipment_id": 5,
+      "notes": "Dry"
+    },
+    {
+      "id": 8,
+      "activity_id": 11,
+      "equipment_id": 4,
+      "notes": "For the whole job"
+    },
+    {
+      "id": 9,
+      "activity_id": 12,
+      "equipment_id": 4,
+      "notes": "For the whole job"
+    },
+    {
+      "id": 10,
+      "activity_id": 12,
+      "equipment_id": 5,
+      "notes": "For the whole job"
+    },
+    {
+      "id": 11,
+      "activity_id": 12,
+      "equipment_id": 9,
+      "notes": "For trash"
+    },
+    {
+      "id": 12,
+      "activity_id": 14,
+      "equipment_id": 5,
+      "notes": "One for the sink, one for the mirror"
+    },
+    {
+      "id": 13,
+      "activity_id": 14,
+      "equipment_id": 6,
+      "notes": "A parent sprays the first time"
+    },
+    {
+      "id": 14,
+      "activity_id": 15,
+      "equipment_id": 15,
+      "notes": "For the whole job"
+    },
+    {
+      "id": 15,
+      "activity_id": 15,
+      "equipment_id": 6,
+      "notes": "Ask a parent first. Never mix cleaners"
+    },
+    {
+      "id": 16,
+      "activity_id": 17,
+      "equipment_id": 7,
+      "notes": "For the whole job"
+    },
+    {
+      "id": 17,
+      "activity_id": 18,
+      "equipment_id": 8,
+      "notes": "For the whole job"
+    },
+    {
+      "id": 18,
+      "activity_id": 18,
+      "equipment_id": 7,
+      "notes": "For the whole job"
+    },
+    {
+      "id": 19,
+      "activity_id": 20,
+      "equipment_id": 7,
+      "notes": "For the whole job"
+    },
+    {
+      "id": 20,
+      "activity_id": 22,
+      "equipment_id": 5,
+      "notes": "Dry"
+    },
+    {
+      "id": 21,
+      "activity_id": 23,
+      "equipment_id": 4,
+      "notes": "For the whole job"
+    },
+    {
+      "id": 22,
+      "activity_id": 24,
+      "equipment_id": 5,
+      "notes": "Almost dry"
+    },
+    {
+      "id": 23,
+      "activity_id": 25,
+      "equipment_id": 9,
+      "notes": "For the whole job"
+    },
+    {
+      "id": 24,
+      "activity_id": 28,
+      "equipment_id": 12,
+      "notes": "For the whole job"
+    },
+    {
+      "id": 25,
+      "activity_id": 28,
+      "equipment_id": 11,
+      "notes": "For the whole job"
+    },
+    {
+      "id": 26,
+      "activity_id": 28,
+      "equipment_id": 9,
+      "notes": "Large ones"
+    },
+    {
+      "id": 27,
+      "activity_id": 29,
+      "equipment_id": 11,
+      "notes": "For the whole job"
+    },
+    {
+      "id": 28,
+      "activity_id": 30,
+      "equipment_id": 13,
+      "notes": "Soapy water"
+    },
+    {
+      "id": 29,
+      "activity_id": 30,
+      "equipment_id": 2,
+      "notes": "A soft one"
+    },
+    {
+      "id": 30,
+      "activity_id": 30,
+      "equipment_id": 5,
+      "notes": "For drying"
+    },
+    {
+      "id": 31,
+      "activity_id": 31,
+      "equipment_id": 16,
+      "notes": "For the whole job"
+    },
+    {
+      "id": 32,
+      "activity_id": 32,
+      "equipment_id": 17,
+      "notes": "For the whole job"
+    },
+    {
+      "id": 33,
+      "activity_id": 33,
+      "equipment_id": 9,
+      "notes": "For the whole job"
+    },
+    {
+      "id": 34,
+      "activity_id": 34,
+      "equipment_id": 10,
+      "notes": "For the whole job"
+    }
+  ]
+}

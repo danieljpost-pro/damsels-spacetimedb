@@ -2,6 +2,7 @@
 //!
 //! Reducers are organized by domain:
 //! - `auth` - User registration and login
+//! - `family` - Parents, XP that expires and the room timer
 //! - `lifecycle` - Client connection/disconnection handlers
 //! - `player` - Player identity management
 //! - `seats` - Helpers for taking and leaving room seats
@@ -11,6 +12,7 @@
 //! - `preferences` - User and Player category preferences
 
 pub mod auth;
+pub mod family;
 pub mod lifecycle;
 pub mod player;
 pub mod room;
@@ -21,6 +23,7 @@ pub mod preferences;
 
 // Re-export all reducers for easy access
 pub use auth::*;
+pub use family::*;
 pub use lifecycle::*;
 pub use player::*;
 pub use room::*;

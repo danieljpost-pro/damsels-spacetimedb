@@ -1,0 +1,11 @@
+{
+  "description": "What makes Chores play differently. Without this file a game has the original roles and XP never expires",
+  "roles": [
+    "Parent",
+    "Child"
+  ],
+  "xp_ttl_seconds": 86400,
+  "parents": [
+    100
+  ]
+}

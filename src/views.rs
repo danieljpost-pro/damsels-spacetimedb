@@ -18,6 +18,10 @@ use crate::models::admin::{
 };
 use crate::models::equipment::{activity_equipment__view, equipment__view, ActivityEquipment, Equipment};
 use crate::models::enums::{RoomActivityStatus, UserRole};
+use crate::models::family::{
+    game_settings__view, parent_account__view, room_timer__view, room_without_dice__view, GameSettings, ParentAccount,
+    RoomTimer, RoomWithoutDice,
+};
 use crate::models::player::{player__view, player_category_preference__view, PlayerCategoryPreference};
 use crate::models::player_activity::{
     player_activity__view, player_not_wanted_activity__view, player_unlocked_activity__view,
@@ -206,6 +210,15 @@ fn admin_site(ctx: &ViewContext) -> Vec<Site> {
     [false, true].into_iter().flat_map(|adult| ctx.db.site().adult().filter(adult)).collect()
 }
 
+/// How this site plays, or nothing if it has the original rules.
+#[view(accessor = admin_settings, public)]
+fn admin_settings(ctx: &ViewContext) -> Option<GameSettings> {
+    if !is_admin(ctx) {
+        return None;
+    }
+    ctx.db.game_settings().id().find(&0u8)
+}
+
 /// The latest 200 changes.
 #[view(accessor = admin_history, public)]
 fn admin_history(ctx: &ViewContext) -> Vec<AdminLog> {
@@ -223,6 +236,12 @@ fn admin_history(ctx: &ViewContext) -> Vec<AdminLog> {
 #[view(accessor = my_user, public)]
 fn my_user(ctx: &ViewContext) -> Option<UserProfile> {
     caller(ctx).map(|u| UserProfile { id: u.id, username: u.username, role: u.role })
+}
+
+/// Present if the caller may take the Parent role.
+#[view(accessor = my_parent_account, public)]
+fn my_parent_account(ctx: &ViewContext) -> Option<ParentAccount> {
+    ctx.db.parent_account().user_id().find(&caller(ctx)?.id)
 }
 
 #[view(accessor = my_user_category_preference, public)]
@@ -320,6 +339,23 @@ fn visible_room_member(ctx: &ViewContext) -> Vec<RoomMember> {
     current_room_ids(ctx)
         .into_iter()
         .flat_map(|id| ctx.db.room_member().room_id().filter(id))
+        .collect()
+}
+
+#[view(accessor = visible_room_timer, public)]
+fn visible_room_timer(ctx: &ViewContext) -> Vec<RoomTimer> {
+    current_room_ids(ctx)
+        .into_iter()
+        .filter_map(|id| ctx.db.room_timer().room_id().find(&id))
+        .collect()
+}
+
+/// Which of the caller's rooms have "Choose For Me" turned off.
+#[view(accessor = visible_room_without_dice, public)]
+fn visible_room_without_dice(ctx: &ViewContext) -> Vec<RoomWithoutDice> {
+    current_room_ids(ctx)
+        .into_iter()
+        .filter_map(|id| ctx.db.room_without_dice().room_id().find(&id))
         .collect()
 }
 

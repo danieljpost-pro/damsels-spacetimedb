@@ -268,6 +268,20 @@ pub fn seed_user_category_preference(
     Ok(())
 }
 
+/// Let a seeded user take the Parent role.
+#[reducer]
+pub fn seed_parent(ctx: &ReducerContext, user_id: u64) -> Result<(), String> {
+    use crate::models::family::{parent_account, ParentAccount};
+    
+    require_owner(ctx)?;
+    ctx.db.user().id().find(&user_id)
+        .ok_or("User not found")?;
+    if ctx.db.parent_account().user_id().find(&user_id).is_none() {
+        ctx.db.parent_account().insert(ParentAccount { user_id });
+    }
+    Ok(())
+}
+
 /// Seed a player.
 #[reducer]
 pub fn seed_player(

@@ -10,6 +10,7 @@ use crate::models::player::{player, Player};
 use crate::models::room::{room, room_member, room_invitation, Room, RoomMember, RoomInvitation};
 use crate::models::enums::{PlayerRole, RoomInvitationStatus};
 use crate::reducers::auth::require_user;
+use crate::reducers::family::check_role;
 use crate::reducers::seats::{leave_room_internal, require_session, shut_room, take_seat};
 use crate::utils::{generate_invitation_token, generate_room_code};
 
@@ -39,6 +40,7 @@ pub fn create_room(
     let player = get_user_player(ctx, player_id)?;
     
     require_session(ctx)?;
+    check_role(ctx, player.user_id, role)?;
     let code = generate_room_code(ctx);
     let display_name = if room_name.trim().is_empty() {
         format!("{}'s Room", player.username)
@@ -75,6 +77,7 @@ pub fn join_room(
     let player = get_user_player(ctx, player_id)?;
     
     require_session(ctx)?;
+    check_role(ctx, player.user_id, role)?;
     let target_room = ctx.db.room().code().find(&room_code)
         .ok_or("Room not found")?;
 
@@ -99,6 +102,7 @@ pub fn accept_invitation(
     let player = get_user_player(ctx, player_id)?;
     
     require_session(ctx)?;
+    check_role(ctx, player.user_id, role)?;
     let invitation = ctx.db.room_invitation().token().find(&invitation_token)
         .ok_or("Invalid invitation token")?;
 
@@ -152,6 +156,7 @@ pub fn leave_room(ctx: &ReducerContext, player_id: u64, room_id: u64) -> Result<
 #[reducer]
 pub fn change_role(ctx: &ReducerContext, player_id: u64, room_id: u64, new_role: PlayerRole) -> Result<(), String> {
     let player = get_user_player(ctx, player_id)?;
+    check_role(ctx, player.user_id, new_role)?;
     
     let membership = ctx.db.room_member()
         .room_id()
