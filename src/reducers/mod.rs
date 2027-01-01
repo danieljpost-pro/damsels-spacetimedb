@@ -4,6 +4,7 @@
 //! - `auth` - User registration and login
 //! - `lifecycle` - Client connection/disconnection handlers
 //! - `player` - Player identity management
+//! - `seats` - Helpers for taking and leaving room seats
 //! - `room` - Room creation, joining, and management
 //! - `activity` - PlayerActivity updates (with room-based permissions)
 //! - `room_activity` - Room activity selection and completion flow
@@ -13,6 +14,7 @@ pub mod auth;
 pub mod lifecycle;
 pub mod player;
 pub mod room;
+pub mod seats;
 pub mod activity;
 pub mod room_activity;
 pub mod preferences;

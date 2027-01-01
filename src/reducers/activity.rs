@@ -34,7 +34,7 @@ fn players_in_same_room(ctx: &ReducerContext, player_a_id: u64, player_b_id: u64
     }
     
     // Get all rooms player_a is in
-    for membership_a in ctx.db.room_member().iter().filter(|m| m.player_id == player_a_id) {
+    for membership_a in ctx.db.room_member().player_id().filter(&player_a_id) {
         // Check if player_b is also in that room
         let b_in_room = ctx.db.room_member()
             .room_id()
@@ -83,73 +83,6 @@ pub fn start_activity(ctx: &ReducerContext, player_id: u64, activity_id: u64) ->
     });
     
     log::info!("Player {} started activity {}", player.id, activity_id);
-    Ok(())
-}
-
-/// Mark an activity as complete for a player.
-/// 
-/// Awards XP to the target player and refreshes their unlocked activities.
-/// 
-/// # Permissions
-/// - Players can mark their own activities complete
-/// - Players can mark activities complete for other players in the same room
-#[reducer]
-pub fn complete_activity(
-    ctx: &ReducerContext,
-    player_id: u64,
-    target_player_id: u64,
-    activity_id: u64,
-) -> Result<(), String> {
-    let player = get_user_player(ctx, player_id)?;
-    
-    // Permission check: must be same player or in same room
-    if player.id != target_player_id && !players_in_same_room(ctx, player.id, target_player_id) {
-        return Err("Cannot modify activity for player not in your room".to_string());
-    }
-    
-    // Find the player activity record
-    let pa = ctx.db.player_activity()
-        .player_id()
-        .filter(&target_player_id)
-        .find(|pa| pa.activity_id == activity_id)
-        .ok_or("Activity not found for target player")?;
-    
-    if pa.status == ActivityStatus::Completed {
-        return Err("Activity already completed".to_string());
-    }
-    
-    // Get the activity to find XP reward
-    let act = ctx.db.activity().id().find(&activity_id)
-        .ok_or("Activity not found")?;
-    
-    // Update to completed
-    ctx.db.player_activity().id().update(PlayerActivity {
-        status: ActivityStatus::Completed,
-        completed_at: Some(ctx.timestamp),
-        completed_by: Some(player.id),
-        ..pa
-    });
-    
-    // Award XP to the target player
-    if act.xp_reward > 0 {
-        let target_player = ctx.db.player().id().find(&target_player_id)
-            .ok_or("Target player not found")?;
-        
-        let new_xp = target_player.xp.saturating_add(act.xp_reward);
-        ctx.db.player().id().update(Player {
-            xp: new_xp,
-            ..target_player
-        });
-        
-        log::info!("Player {} earned {} XP for completing activity {}", 
-            target_player_id, act.xp_reward, activity_id);
-    }
-    
-    // Refresh unlocked activities (new prereqs met + new XP may unlock more)
-    refresh_unlocked_activities(ctx, target_player_id);
-    
-    log::info!("Player {} marked activity {} complete for player {}", 
-        player.id, activity_id, target_player_id);
     Ok(())
 }
 
@@ -233,45 +166,6 @@ pub fn vouch_for_player(
     
     log::info!("Player {} vouched for player {} on activity {}", 
         player.id, recipient_id, activity_id);
-    Ok(())
-}
-
-/// Reset an activity to available (undo completion).
-/// 
-/// # Permissions
-/// - Players can reset their own activities
-/// - Players can reset activities for other players in the same room
-#[reducer]
-pub fn reset_activity(
-    ctx: &ReducerContext,
-    player_id: u64,
-    target_player_id: u64,
-    activity_id: u64,
-) -> Result<(), String> {
-    let player = get_user_player(ctx, player_id)?;
-    
-    // Permission check: must be same player or in same room
-    if player.id != target_player_id && !players_in_same_room(ctx, player.id, target_player_id) {
-        return Err("Cannot modify activity for player not in your room".to_string());
-    }
-    
-    // Find the player activity record
-    let pa = ctx.db.player_activity()
-        .player_id()
-        .filter(&target_player_id)
-        .find(|pa| pa.activity_id == activity_id)
-        .ok_or("Activity not found for target player")?;
-    
-    // Reset to available
-    ctx.db.player_activity().id().update(PlayerActivity {
-        status: ActivityStatus::Available,
-        completed_at: None,
-        completed_by: None,
-        ..pa
-    });
-    
-    log::info!("Player {} reset activity {} for player {}", 
-        player.id, activity_id, target_player_id);
     Ok(())
 }
 
@@ -641,35 +535,6 @@ pub fn refresh_unlocked_activities(ctx: &ReducerContext, player_id: u64) {
         log::info!("Player {} unlocked activity: {} ({})", 
             player_id, act.name, act.id);
     }
-}
-
-/// Award XP to a player and refresh their unlocked activities.
-/// 
-/// # Permissions
-/// Only reducers within the same room context can award XP.
-/// This is typically called after completing an activity.
-#[reducer]
-pub fn award_xp(ctx: &ReducerContext, player_id: u64, xp_amount: u64) -> Result<(), String> {
-    let player = get_user_player(ctx, player_id)?;
-    
-    let old_xp = player.xp;
-    let new_xp = old_xp.saturating_add(xp_amount);
-    
-    // Update player XP
-    ctx.db.player().id().update(Player {
-        xp: new_xp,
-        ..player.clone()
-    });
-    
-    log::info!("Player {} awarded {} XP ({} -> {})", 
-        player_id, xp_amount, old_xp, new_xp);
-    
-    // Refresh unlocked activities if XP actually increased
-    if new_xp > old_xp {
-        refresh_unlocked_activities(ctx, player_id);
-    }
-    
-    Ok(())
 }
 
 /// Mark new activities as acknowledged (set is_new = false).

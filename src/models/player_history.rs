@@ -7,7 +7,7 @@ use super::enums::PlayerRole;
 ///
 /// This is an audit log — once created, entries are never deleted.
 /// Separate from PlayerActivity which tracks unlock/prerequisite status.
-#[table(accessor = player_history, public)]
+#[table(accessor = player_history)]
 pub struct PlayerHistory {
     /// Unique identifier.
     #[primary_key]

@@ -22,7 +22,7 @@ A session-based, real-time multiplayer game backend built with Rust and [Spaceti
 │  │  • create_player   • change_role                      • acknowledge │   │
 │  │  • delete_player   • create_room_                       _new_       │   │
 │  │  • rename_player     invitation                         activities  │   │
-│  │                    • close_room                       • award_xp    │   │
+│  │                    • close_room                                     │   │
 │  │                    • accept_                                        │   │
 │  │                      invitation                                     │   │
 │  └─────────────────────────────────────────────────────────────────────┘   │
@@ -30,7 +30,7 @@ A session-based, real-time multiplayer game backend built with Rust and [Spaceti
 │                                    ▼                                        │
 │  ┌─────────────────────────────────────────────────────────────────────┐   │
 │  │                            MODELS                                    │   │
-│  │  (Database tables with automatic subscription support)               │   │
+│  │  (Database tables; clients read most of them through views)          │   │
 │  ├─────────────────────────────────────────────────────────────────────┤   │
 │  │                                                                      │   │
 │  │  ┌──────────────┐  ┌──────────────┐  ┌──────────────────────────┐  │   │
@@ -107,7 +107,7 @@ Room                           RoomMember                    RoomInvitation
 ┌─────────────────┐           ┌─────────────────┐           ┌─────────────────┐
 │ id: u64         │           │ id: u64         │           │ id: u64         │
 │ code: str (5)   │◀──────────│ room_id: u64    │           │ room_id: u64    │
-│ name: str       │           │ player_id: u64  │           │ token: str (5)  │
+│ name: str       │           │ player_id: u64  │           │ token: str (16) │
 │ owner_id: u64   │           │ role: PlayerRole│           │ created_by: u64 │
 │ is_open: bool   │           │ joined_at       │           │ for_username?   │
 │ created_at      │           └─────────────────┘           │ status          │
@@ -164,10 +164,10 @@ ActivityPrerequisite                              ActivityEquipment
 | `create_room` | `player_id, room_name, role` | Create room and join as owner |
 | `join_room` | `player_id, room_code, role` | Join existing room by code |
 | `accept_invitation` | `player_id, token, role` | Join room via invitation |
-| `leave_room` | `player_id, room_id` | Leave a specific room |
+| `leave_room` | `player_id, room_id` | Leave a room. If the owner leaves, the longest-present member takes over |
 | `change_role` | `player_id, room_id, role` | Change role in room |
 | `create_room_invitation` | `player_id, room_id, for_username?` | Create invitation token |
-| `close_room` | `player_id, room_id` | Close room (owner only) |
+| `close_room` | `player_id, room_id` | Close room and remove everyone (owner only) |
 
 ### Room Management (`room.rs`)
 
@@ -181,7 +181,6 @@ ActivityPrerequisite                              ActivityEquipment
 |---------|-----------|-------------|
 | `initialize_unlocked_activities` | `player_id` | Populate unlocked activities table |
 | `acknowledge_new_activities` | `player_id` | Mark new activities as seen |
-| `award_xp` | `player_id, xp_amount` | Grant XP and unlock new activities |
 | `rate_activity` | `player_id, activity_id, rating` | Rate a completed activity (1-5 stars) |
 
 ### Category Preferences (`preferences.rs`)
@@ -233,7 +232,7 @@ Handles the lifecycle of activities within a room session:
 | `select_room_activity` | `player_id, room_id, activity_id` | Select an activity to view in detail |
 | `random_room_activity` | `player_id, room_id` | Weighted random selection (favors highly-rated) |
 | `start_room_activity` | `player_id, room_id` | Start the viewed activity (records participants) |
-| `complete_room_activity` | `player_id, room_id` | Complete activity, award XP to all participants |
+| `complete_room_activity` | `player_id, room_id` | Complete activity, award XP to participants still in the room |
 | `cancel_room_activity` | `player_id, room_id` | Cancel and return to lobby |
 | `get_room_activity_state` | `player_id, room_id` | Debug: log current activity state |
 | `mark_activity_not_wanted` | `player_id, activity_id` | Mark activity as "not wanted" |
@@ -383,24 +382,33 @@ spacetime logs --server local damsels
 
 ## Client Subscriptions
 
-Clients can subscribe to these tables for real-time updates:
+Tables holding personal data are private. Clients subscribe to views, which
+return only the caller's own data and that of people in their rooms
+(`src/views.rs`):
 
 ```sql
-SELECT * FROM user
-SELECT * FROM player
-SELECT * FROM room
-SELECT * FROM room_member
-SELECT * FROM room_invitation
+-- Catalogue tables, the same for everyone
 SELECT * FROM category
 SELECT * FROM activity
-SELECT * FROM player_activity
-SELECT * FROM player_unlocked_activity
-SELECT * FROM room_activity
-SELECT * FROM activity_participant
-SELECT * FROM player_not_wanted_activity
-SELECT * FROM user_category_preference
-SELECT * FROM player_category_preference
+-- The caller's own data
+SELECT * FROM my_user
+SELECT * FROM my_user_category_preference
+SELECT * FROM my_player_activity
+SELECT * FROM my_unlocked_activity
+SELECT * FROM my_room_invitation          -- rooms they own
+-- Shared with people in the same room
+SELECT * FROM visible_player
+SELECT * FROM visible_player_category_preference
+SELECT * FROM visible_not_wanted_activity
+SELECT * FROM visible_room
+SELECT * FROM visible_room_member
+SELECT * FROM visible_room_activity
+SELECT * FROM visible_activity_participant
+SELECT * FROM room_available_activity     -- what the whole room can do
 ```
+
+Call `start_session` over the WebSocket before subscribing. Room seats are given
+up when a user's last session closes, and joining a room requires a session.
 
 ## Security Notes
 

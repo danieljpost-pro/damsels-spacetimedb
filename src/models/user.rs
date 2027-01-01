@@ -9,7 +9,7 @@ use super::enums::UserRole;
 /// A User can have multiple Player identities for different personas.
 /// A User can be either a regular user (creates Players) or an Admin (manages system).
 #[derive(Clone)]
-#[table(accessor = user, public)]
+#[table(accessor = user)]
 pub struct User {
     /// Unique user identifier.
     #[primary_key]
@@ -45,7 +45,7 @@ pub struct User {
 /// all their new Players will inherit.
 ///
 /// If a user has no preferences stored, categories with ID < 100 are assumed.
-#[table(accessor = user_category_preference, public)]
+#[table(accessor = user_category_preference)]
 pub struct UserCategoryPreference {
     /// Unique identifier.
     #[primary_key]

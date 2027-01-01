@@ -8,7 +8,7 @@ use super::enums::{PlayerRole, RoomActivityStatus};
 /// Created when players select an activity to view or perform.
 /// Lifecycle: Viewing → InProgress → Completed (or Cancelled at any point)
 #[derive(Clone)]
-#[table(accessor = room_activity, public)]
+#[table(accessor = room_activity)]
 pub struct RoomActivity {
     /// Unique identifier.
     #[primary_key]
@@ -44,7 +44,7 @@ pub struct RoomActivity {
 /// Created when activity moves to InProgress. Records all room members
 /// at that moment as participants with their current roles.
 #[derive(Clone)]
-#[table(accessor = activity_participant, public)]
+#[table(accessor = activity_participant)]
 pub struct ActivityParticipant {
     /// Unique identifier.
     #[primary_key]

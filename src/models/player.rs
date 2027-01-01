@@ -9,7 +9,7 @@ use spacetimedb::Timestamp;
 /// Each Player has its own display name, XP, and game progress.
 /// When entering a room, a User selects which Player identity to use.
 #[derive(Clone)]
-#[table(accessor = player, public)]
+#[table(accessor = player)]
 pub struct Player {
     /// Unique player identifier.
     #[primary_key]
@@ -36,7 +36,7 @@ pub struct Player {
 ///
 /// If a player has any preferences, only activities in those preferred categories
 /// will be available. If no preferences exist, categories with ID < 100 are assumed.
-#[table(accessor = player_category_preference, public)]
+#[table(accessor = player_category_preference)]
 pub struct PlayerCategoryPreference {
     /// Unique identifier.
     #[primary_key]

@@ -16,6 +16,7 @@ pub(crate) mod player_activity;
 pub(crate) mod player_history;
 pub(crate) mod room;
 pub(crate) mod room_activity;
+pub(crate) mod session;
 
 // Explicit public exports — only types, not traits
 pub use enums::{ActivityKind, ActivityStatus, InvitationStatus, PlayerRole, RoomActivityStatus, RoomInvitationStatus, UserRole};
@@ -27,4 +28,5 @@ pub use player_activity::{PlayerActivity, PlayerNotWantedActivity, PlayerUnlocke
 pub use player_history::PlayerHistory;
 pub use room::{Invitation, Room, RoomInvitation, RoomMember};
 pub use room_activity::{ActivityParticipant, RoomActivity};
+pub use session::Session;
 

@@ -10,9 +10,8 @@ use crate::models::user::{user_category_preference, UserCategoryPreference};
 use crate::models::player::{player_category_preference, PlayerCategoryPreference, player};
 use crate::models::activity::category;
 use crate::reducers::auth::require_user;
+use crate::rules::DEFAULT_CATEGORY_THRESHOLD;
 
-/// Default category ID threshold - categories with ID < 100 are considered "safe" defaults
-const DEFAULT_CATEGORY_THRESHOLD: u64 = 100;
 
 /// Initialize user preferences with default categories (ID < 100).
 /// Called automatically when the user first opens the preferences dialog.
@@ -315,26 +314,3 @@ pub fn refresh_categories(ctx: &ReducerContext) -> Result<(), String> {
     
     Ok(())
 }
-
-/// Get effective category IDs for a player.
-/// If the player has preferences, returns those.
-/// Otherwise returns categories with ID < 100 as defaults.
-pub fn get_player_effective_categories(ctx: &ReducerContext, player_id: u64) -> Vec<u64> {
-    let prefs: Vec<u64> = ctx.db.player_category_preference()
-        .player_id()
-        .filter(&player_id)
-        .map(|p| p.category_id)
-        .collect();
-    
-    if prefs.is_empty() {
-        // Return defaults
-        ctx.db.category()
-            .iter()
-            .filter(|c| c.id < DEFAULT_CATEGORY_THRESHOLD)
-            .map(|c| c.id)
-            .collect()
-    } else {
-        prefs
-    }
-}
-

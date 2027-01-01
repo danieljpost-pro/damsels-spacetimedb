@@ -5,9 +5,10 @@ use super::enums::{InvitationStatus, PlayerRole, RoomInvitationStatus};
 
 /// An ephemeral game room where Players gather.
 ///
-/// Rooms exist until all players exit.
+/// Rooms stay open when empty, so people can rejoin by code. The owner is the
+/// longest-present member once the original owner leaves.
 #[derive(Clone)]
-#[table(accessor = room, public)]
+#[table(accessor = room)]
 pub struct Room {
     /// Unique room identifier.
     #[primary_key]
@@ -35,7 +36,7 @@ pub struct Room {
 /// An invitation for a player to join a room.
 ///
 /// Created by room owner. Players can accept with the invitation token.
-#[table(accessor = room_invitation, public)]
+#[table(accessor = room_invitation)]
 pub struct RoomInvitation {
     /// Unique identifier.
     #[primary_key]
@@ -67,7 +68,7 @@ pub struct RoomInvitation {
 }
 
 /// A Player's membership in a Room.
-#[table(accessor = room_member, public)]
+#[table(accessor = room_member)]
 pub struct RoomMember {
     /// Unique identifier.
     #[primary_key]
@@ -92,7 +93,7 @@ pub struct RoomMember {
 /// An invitation to join an activity within a Room.
 ///
 /// Invitations are between players already in the same Room.
-#[table(accessor = invitation, public)]
+#[table(accessor = invitation)]
 pub struct Invitation {
     /// Unique identifier.
     #[primary_key]

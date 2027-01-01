@@ -10,7 +10,8 @@ use crate::models::player::{player, Player};
 use crate::models::room::{room, room_member, room_invitation, Room, RoomMember, RoomInvitation};
 use crate::models::enums::{PlayerRole, RoomInvitationStatus};
 use crate::reducers::auth::require_user;
-use crate::utils::generate_room_code;
+use crate::reducers::seats::{empty_room, leave_room_internal, require_session, take_seat};
+use crate::utils::{generate_invitation_token, generate_room_code};
 
 /// Helper: Get a player that belongs to the authenticated user.
 fn get_user_player(ctx: &ReducerContext, player_id: u64) -> Result<Player, String> {
@@ -37,6 +38,7 @@ pub fn create_room(
 ) -> Result<(), String> {
     let player = get_user_player(ctx, player_id)?;
     
+    require_session(ctx)?;
     let code = generate_room_code(ctx);
     let display_name = if room_name.trim().is_empty() {
         format!("{}'s Room", player.username)
@@ -53,19 +55,16 @@ pub fn create_room(
         created_at: ctx.timestamp,
     });
     
-    ctx.db.room_member().insert(RoomMember {
-        id: 0,
-        room_id: new_room.id,
-        player_id: player.id,
-        role,
-        joined_at: ctx.timestamp,
-    });
+    take_seat(ctx, new_room.id, &player, role);
     
     log::info!("Player {} created room {} ({})", player.id, display_name, code);
     Ok(())
 }
 
 /// Join an existing room by code.
+///
+/// Joining a room you are already in replaces your seat, so a user never holds
+/// two. Whoever joins an empty room becomes its owner.
 #[reducer]
 pub fn join_room(
     ctx: &ReducerContext,
@@ -75,6 +74,7 @@ pub fn join_room(
 ) -> Result<(), String> {
     let player = get_user_player(ctx, player_id)?;
     
+    require_session(ctx)?;
     let target_room = ctx.db.room().code().find(&room_code)
         .ok_or("Room not found")?;
 
@@ -82,23 +82,7 @@ pub fn join_room(
         return Err("Room is closed".to_string());
     }
     
-    // Check if already a member
-    let already_member = ctx.db.room_member()
-        .room_id()
-        .filter(&target_room.id)
-        .any(|m| m.player_id == player.id);
-
-    if already_member {
-        return Err("Already in this room".to_string());
-    }
-
-    ctx.db.room_member().insert(RoomMember {
-        id: 0,
-        room_id: target_room.id,
-        player_id: player.id,
-        role,
-        joined_at: ctx.timestamp,
-    });
+    take_seat(ctx, target_room.id, &player, role);
 
     log::info!("Player {} joined room {}", player.id, room_code);
     Ok(())
@@ -114,6 +98,7 @@ pub fn accept_invitation(
 ) -> Result<(), String> {
     let player = get_user_player(ctx, player_id)?;
     
+    require_session(ctx)?;
     let invitation = ctx.db.room_invitation().token().find(&invitation_token)
         .ok_or("Invalid invitation token")?;
 
@@ -135,16 +120,6 @@ pub fn accept_invitation(
         return Err("Room is closed".to_string());
     }
 
-    // Check if already a member
-    let already_member = ctx.db.room_member()
-        .room_id()
-        .filter(&target_room.id)
-        .any(|m| m.player_id == player.id);
-
-    if already_member {
-        return Err("Already in this room".to_string());
-    }
-
     // Mark invitation as used
     ctx.db.room_invitation().id().update(RoomInvitation {
         status: RoomInvitationStatus::Used,
@@ -152,48 +127,24 @@ pub fn accept_invitation(
         ..invitation
     });
 
-    // Join the room
-    ctx.db.room_member().insert(RoomMember {
-        id: 0,
-        room_id: target_room.id,
-        player_id: player.id,
-        role,
-        joined_at: ctx.timestamp,
-    });
+    take_seat(ctx, target_room.id, &player, role);
 
     log::info!("Player {} accepted invitation and joined room {}", player.id, target_room.id);
     Ok(())
 }
 
 /// Leave a specific room.
+///
+/// If the owner leaves, the longest-present member takes over.
 #[reducer]
 pub fn leave_room(ctx: &ReducerContext, player_id: u64, room_id: u64) -> Result<(), String> {
     let player = get_user_player(ctx, player_id)?;
-    
-    // Find the player's membership in this specific room
-    let membership = ctx.db.room_member()
-        .room_id()
-        .filter(&room_id)
-        .find(|m| m.player_id == player.id)
-        .ok_or("Not a member of this room")?;
-    
-    let room = ctx.db.room().id().find(&room_id)
-        .ok_or("Room not found")?;
-    
-    // Remove from room
-    ctx.db.room_member().id().delete(&membership.id);
-    
-    // If owner, close the room
-    if room.owner_id == player.id {
-        ctx.db.room().id().update(Room {
-            is_open: false,
-            ..room
-        });
-        log::info!("Player {} left and closed room {}", player.id, room_id);
-    } else {
-        log::info!("Player {} left room {}", player.id, room_id);
+
+    if !leave_room_internal(ctx, room_id, player.id) {
+        return Err("Not a member of this room".to_string());
     }
-    
+
+    log::info!("Player {} left room {}", player.id, room_id);
     Ok(())
 }
 
@@ -218,7 +169,7 @@ pub fn change_role(ctx: &ReducerContext, player_id: u64, room_id: u64, new_role:
 }
 
 /// Create an invitation for a specific room (owner only).
-/// The invitation token can be retrieved by subscribing to room_invitation table.
+/// The owner receives the token through the `my_room_invitation` view.
 #[reducer]
 pub fn create_room_invitation(
     ctx: &ReducerContext,
@@ -241,7 +192,7 @@ pub fn create_room_invitation(
     }
     
     // Generate invitation token
-    let token = generate_room_code(ctx);
+    let token = generate_invitation_token(ctx);
     
     ctx.db.room_invitation().insert(RoomInvitation {
         id: 0,
@@ -258,7 +209,7 @@ pub fn create_room_invitation(
     Ok(())
 }
 
-/// Close a specific room (owner only).
+/// Close a specific room and remove everyone in it (owner only).
 #[reducer]
 pub fn close_room(ctx: &ReducerContext, player_id: u64, room_id: u64) -> Result<(), String> {
     let player = get_user_player(ctx, player_id)?;
@@ -278,6 +229,7 @@ pub fn close_room(ctx: &ReducerContext, player_id: u64, room_id: u64) -> Result<
         is_open: false,
         ..room
     });
+    empty_room(ctx, room_id);
     
     // Invalidate all active invitations
     for inv in ctx.db.room_invitation().room_id().filter(&room_id) {

@@ -7,6 +7,8 @@
 //!
 //! - `models` - Database table definitions (Player, Room, Activity, etc.)
 //! - `reducers` - Client-callable functions organized by domain
+//! - `views` - What each client may see; most tables are private
+//! - `rules` - Shared game rules, unit tested
 //! - `utils` - Helper functions
 //! - `admin` - Development-only admin reducers (behind `dev` feature)
 
@@ -18,7 +20,9 @@ use spacetimedb::CaseConversionPolicy;
 
 pub mod models;
 pub mod reducers;
+pub mod rules;
 pub mod utils;
+pub mod views;
 
 /// Development-only admin module (conditionally compiled)
 #[cfg(feature = "dev")]

@@ -6,7 +6,7 @@ use super::enums::{ActivityKind, ActivityStatus};
 /// Tracks a Player's status for a specific Activity.
 ///
 /// This represents the player's progress in their Activity Tree.
-#[table(accessor = player_activity, public)]
+#[table(accessor = player_activity)]
 pub struct PlayerActivity {
     /// Unique identifier.
     #[primary_key]
@@ -42,7 +42,7 @@ pub struct PlayerActivity {
 ///
 /// When Player A vouches that Player B has fulfilled prerequisites
 /// for an Activity, allowing B to unlock it.
-#[table(accessor = prerequisite_vouch, public)]
+#[table(accessor = prerequisite_vouch)]
 pub struct PrerequisiteVouch {
     /// Unique identifier.
     #[primary_key]
@@ -69,7 +69,7 @@ pub struct PrerequisiteVouch {
 /// 
 /// These activities will not be shown to any room where this player is a member.
 /// Players can later remove activities from this list to see them again.
-#[table(accessor = player_not_wanted_activity, public)]
+#[table(accessor = player_not_wanted_activity)]
 pub struct PlayerNotWantedActivity {
     /// Unique identifier.
     #[primary_key]
@@ -96,7 +96,7 @@ pub struct PlayerNotWantedActivity {
 ///
 /// Clients subscribe to this table to receive real-time updates about newly
 /// available activities.
-#[table(accessor = player_unlocked_activity, public)]
+#[table(accessor = player_unlocked_activity)]
 pub struct PlayerUnlockedActivity {
     /// Unique identifier.
     #[primary_key]
