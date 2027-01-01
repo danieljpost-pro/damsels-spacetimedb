@@ -21,11 +21,12 @@ use spacetimedb::CaseConversionPolicy;
 pub mod models;
 pub mod reducers;
 pub mod rules;
+pub mod seed;
+pub mod signed;
 pub mod utils;
 pub mod views;
 
 /// Development-only admin module (conditionally compiled)
-#[cfg(feature = "dev")]
 pub mod admin;
 
 // =============================================================================
@@ -50,5 +51,5 @@ pub use models::*;
 pub use reducers::*;
 
 // Re-export admin reducers in dev mode
-#[cfg(feature = "dev")]
 pub use admin::*;
+pub use seed::*;

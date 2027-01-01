@@ -114,8 +114,21 @@ Room                           RoomMember                    RoomInvitation
 └─────────────────┘                                         │ accepted_by?    │
                                                             └─────────────────┘
 
-PlayerRole = Top | Bottom | Observer | Photographer | ActivityAdmin
+PlayerRole = Top | Bottom | Observer | Photographer
 ```
+
+### Adult Mode
+
+A category can be marked `adult`. Adult categories and their activities are only
+sent to people on domains that have adult mode on (the `site` table). Domains that
+are not listed have it off.
+
+- The proxy signs which domain a browser is on, and `start_session` checks that.
+  Without a valid signature a session counts as not adult.
+- Someone with several tabs open gets adult content only if every tab is on an
+  adult domain.
+- One person on another domain hides adult activities for the whole room, like any
+  other preference. Turning adult mode off cancels adult activities under way.
 
 ### Activity Progression System
 
@@ -150,12 +163,16 @@ ActivityPrerequisite                              ActivityEquipment
 
 | Reducer | Arguments | Description |
 |---------|-----------|-------------|
-| `register_user` | `username, password` | Create new user account |
-| `login_user` | `username, password` | Authenticate and update identity |
+| `register_user` | `username, password_hash, expires, signature` | Create new user account |
+| `login_user` | `user_id, expires, signature` | Sign this identity in as a user |
 | `logout_user` | - | Update last_seen timestamp |
 | `create_player` | `player_name` | Create new player identity |
 | `delete_player` | `player_id` | Delete player (if not in room) |
 | `rename_player` | `player_id, new_name` | Change player display name |
+
+Passwords never reach this module, because the database logs every call. The admin
+service (`damsels-admin` in [damsels-pingora](../damsels-pingora/)) checks them and
+signs a statement that these reducers accept (`src/signed.rs`).
 
 ### Room Operations (`player.rs`)
 
@@ -282,35 +299,46 @@ When `random_room_activity` is called:
 
 This creates a collaborative filtering effect where the group's preferences influence random selections.
 
-### Admin Reducers (Dev Mode Only)
+### Admin Reducers (`admin.rs`)
 
-Requires `--features dev` when building:
+Used by the admin page. They need a signed-in user with the Admin role, and every
+change is recorded in `admin_log`.
 
-| Reducer | Description |
+| Reducers | Description |
 |---------|-------------|
-| `admin_create_category` | Create activity category |
-| `admin_create_activity` | Create activity or skill |
-| `admin_add_prerequisite` | Add skill dependency |
-| `admin_create_equipment` | Create equipment item |
-| `admin_add_activity_equipment` | Link equipment to activity |
+| `admin_create_category`, `admin_update_category`, `admin_order_categories`, `admin_delete_category` | Categories. Only empty ones can be deleted |
+| `admin_create_activity`, `admin_update_activity`, `admin_delete_activity` | Activities and skills, including the video link |
+| `admin_add_prerequisite`, `admin_remove_prerequisite` | What must be done first. Circles are refused |
+| `admin_create_equipment`, `admin_update_equipment`, `admin_delete_equipment` | Equipment |
+| `admin_add_activity_equipment`, `admin_remove_activity_equipment` | Equipment of an activity |
+| `admin_set_role`, `admin_set_suspended` | Users. The last admin is protected |
+| `admin_close_room` | Send everyone out of a room |
+| `admin_set_site`, `admin_delete_site` | Adult mode per domain |
+
+`owner_*` (`admin.rs`) and `seed_*` (`seed.rs`) need the identity that published the
+database. Only the admin service has it, and the proxy does not pass these calls on.
 
 ## Project Structure
 
 ```
 damsels-spacetimedb/
-├── Cargo.toml              # Dependencies and feature flags
+├── Cargo.toml              # Dependencies
 ├── seed_data/
-│   ├── activities_and_equipment.json  # Sample data
-│   ├── seed_activities.js             # Seeding script
-│   └── seed_activities.sh             # Shell wrapper
+│   ├── activities_and_equipment.json  # Starting activities
+│   └── users_and_players.json         # Demo users
 └── src/
     ├── lib.rs              # Module entry point
-    ├── admin.rs            # Dev-only admin reducers
+    ├── admin.rs            # Reducers behind the admin page
+    ├── rules.rs            # Who may see and do which activities
+    ├── seed.rs             # Starting data
+    ├── signed.rs           # Checks statements signed by the admin service and proxy
+    ├── views.rs            # What clients can read
     ├── utils.rs            # Helper functions
     ├── models/
     │   ├── mod.rs          # Model exports
     │   ├── enums.rs        # Enum definitions
     │   ├── user.rs         # User table
+    │   ├── admin.rs        # Sites, suspensions, change history, counters
     │   ├── player.rs       # Player table
     │   ├── room.rs         # Room, RoomMember, RoomInvitation
     │   ├── activity.rs     # Activity, Category, Prerequisite
@@ -342,43 +370,21 @@ damsels-spacetimedb/
 curl -sSf https://install.spacetimedb.com | sh
 ```
 
-### Start Local SpacetimeDB Server
-
-```bash
-spacetime start
-```
-
 ### Build the Module
 
 ```bash
-# Development build (includes admin reducers)
-spacetime build --features dev
-
-# Production build
-spacetime build
+cargo build --release --target wasm32-unknown-unknown
 ```
 
-### Publish the Module
+### Create and Run the Database
+
+`damsels-admin` runs the database, publishes the module and loads `seed_data/`.
+See [Setting up](../damsels-pingora/README.md#setting-up).
+
+### Test
 
 ```bash
-spacetime publish --server local damsels
-```
-
-### Seed Sample Data
-
-```bash
-cd seed_data
-./seed_activities.sh
-```
-
-### Test Reducers
-
-```bash
-# Register a user
-spacetime call --server local damsels register_user '["testuser", "password123"]'
-
-# Check logs
-spacetime logs --server local damsels
+cargo test --lib
 ```
 
 ## Client Subscriptions
@@ -388,9 +394,12 @@ return only the caller's own data and that of people in their rooms
 (`src/views.rs`):
 
 ```sql
--- Catalogue tables, the same for everyone
-SELECT * FROM category
-SELECT * FROM activity
+-- The general catalogue, the same for everyone
+SELECT * FROM general_category
+SELECT * FROM general_activity
+-- The adult catalogue, empty unless the caller is on an adult domain
+SELECT * FROM adult_category
+SELECT * FROM adult_activity
 -- The caller's own data
 SELECT * FROM my_user
 SELECT * FROM my_user_category_preference
@@ -408,13 +417,15 @@ SELECT * FROM visible_activity_participant
 SELECT * FROM room_available_activity     -- what the whole room can do
 ```
 
-Call `start_session` over the WebSocket before subscribing. Room seats are given
+The `admin_*` views serve the admin page and are empty for everyone else.
+
+Call `start_session` with the signed domain from the proxy's `/site` over the
+WebSocket before subscribing. Room seats are given
 up when a user's last session closes, and joining a room requires a session.
 
 ## Security Notes
 
-- **Password Hashing**: Uses SHA-256 with username as salt (dev mode simplification)
-- **For Production**: Replace with Argon2 or bcrypt with random salt
+- **Passwords**: Hashed with Argon2id by the admin service. This module only stores the result
 - **Identity Binding**: User identity is tied to SpacetimeDB connection identity
 - **Authorization**: All reducers validate player ownership before operations
 

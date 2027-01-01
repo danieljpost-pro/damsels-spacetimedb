@@ -7,29 +7,16 @@ use crate::models::user::{user, User};
 use crate::models::player::{player, Player};
 use crate::models::room::room_member;
 use crate::models::enums::UserRole;
+use crate::models::admin::suspended_user;
 use crate::reducers::seats::leave_all_rooms;
-
-/// Hash a password using SHA-256.
-/// DEV MODE: Uses username as salt for simplicity (works across browser sessions).
-/// In production, use a proper KDF like argon2 or bcrypt with random salt.
-fn hash_password(password: &str, username: &str) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(username.as_bytes());
-    hasher.update(password.as_bytes());
-    hex::encode(hasher.finalize())
-}
-
-/// Verify a password against a stored hash.
-fn verify_password(password: &str, username: &str, stored_hash: &str) -> bool {
-    hash_password(password, username) == stored_hash
-}
+use crate::signed::is_signed;
 
 /// Sign out whichever user holds this identity.
 ///
 /// Identities are unique, so this must happen before another account can use
 /// one. The user gets a placeholder that no client can connect as, and gives up
 /// their seats.
-fn release_identity(ctx: &ReducerContext, identity: Identity) {
+pub fn release_identity(ctx: &ReducerContext, identity: Identity) {
     let Some(holder) = ctx.db.user().identity().find(&identity) else {
         return;
     };
@@ -42,28 +29,44 @@ fn release_identity(ctx: &ReducerContext, identity: Identity) {
     });
 }
 
-/// Register a new user account with username and password.
-/// Returns error if username is taken.
+/// Insert a user with the next free ID.
+///
+/// Seeded users have fixed IDs, which the automatic numbering eventually runs
+/// into. Each attempt moves it on by one.
+pub fn insert_user(ctx: &ReducerContext, new: User) -> Result<User, String> {
+    if ctx.db.user().username().find(&new.username).is_some() {
+        return Err("Username already taken".to_string());
+    }
+    for _ in 0..1000 {
+        if let Ok(user) = ctx.db.user().try_insert(User { id: 0, ..new.clone() }) {
+            return Ok(user);
+        }
+    }
+    Err("Could not create the account. Please try again".to_string())
+}
+
+/// Register a new account and sign this browser in.
+///
+/// The admin service hashes the password and signs the result, so neither this
+/// module nor the database's log ever holds the password.
 #[reducer]
-pub fn register_user(ctx: &ReducerContext, username: String, password: String) -> Result<(), String> {
+pub fn register_user(
+    ctx: &ReducerContext,
+    username: String,
+    password_hash: String,
+    expires: u64,
+    signature: String,
+) -> Result<(), String> {
     if username.trim().is_empty() {
         return Err("Username cannot be empty".to_string());
     }
-    if password.len() < 4 {
-        return Err("Password must be at least 4 characters".to_string());
-    }
-
-    // Check if username is taken
-    if ctx.db.user().username().find(&username).is_some() {
-        return Err("Username already taken".to_string());
+    let identity = ctx.sender().to_hex().to_string();
+    if !is_signed(ctx, "register", &[&username, &password_hash, &identity], expires, &signature) {
+        return Err("Registration expired. Please try again".to_string());
     }
 
     release_identity(ctx, ctx.sender());
-
-    // Use username as salt (works across browser sessions in dev mode)
-    let password_hash = hash_password(&password, &username);
-
-    ctx.db.user().insert(User {
+    insert_user(ctx, User {
         id: 0,
         identity: ctx.sender(),
         username: username.clone(),
@@ -71,49 +74,26 @@ pub fn register_user(ctx: &ReducerContext, username: String, password: String) -
         role: UserRole::Player,
         created_at: ctx.timestamp,
         last_seen: ctx.timestamp,
-    });
+    })?;
 
     log::info!("User registered: {}", username);
     Ok(())
 }
 
-/// Login an existing user with username and password.
-/// Updates the user's identity to the current session identity.
+/// Sign this browser in to an account.
+///
+/// The admin service checks the password, then signs a pass that only this
+/// browser can use, for a short time.
 #[reducer]
-pub fn login_user(ctx: &ReducerContext, username: String, password: String) -> Result<(), String> {
-    if username.trim().is_empty() {
-        return Err("Username cannot be empty".to_string());
+pub fn login_user(ctx: &ReducerContext, user_id: u64, expires: u64, signature: String) -> Result<(), String> {
+    let identity = ctx.sender().to_hex().to_string();
+    if !is_signed(ctx, "login", &[&user_id.to_string(), &identity], expires, &signature) {
+        return Err("Login expired. Please try again".to_string());
     }
-
-    let user = match ctx.db.user().username().find(&username) {
-        Some(u) => u,
-        None => {
-            #[cfg(feature = "dev")]
-            {
-                // In dev mode, show which username was not found
-                let all_usernames: Vec<String> = ctx.db.user().iter().map(|u| u.username.clone()).collect();
-                return Err(format!(
-                    "User '{}' not found. Existing users: {:?}",
-                    username,
-                    all_usernames
-                ));
-            }
-            #[cfg(not(feature = "dev"))]
-            return Err("Invalid username or password".to_string());
-        }
-    };
-
-    // Verify password using username as salt
-    if !verify_password(&password, &username, &user.password_hash) {
-        #[cfg(feature = "dev")]
-        return Err(format!(
-            "Password mismatch for user '{}'. Expected hash: {}, Got hash: {}",
-            username,
-            user.password_hash,
-            hash_password(&password, &username)
-        ));
-        #[cfg(not(feature = "dev"))]
-        return Err("Invalid username or password".to_string());
+    let user = ctx.db.user().id().find(&user_id)
+        .ok_or("Invalid username or password")?;
+    if ctx.db.suspended_user().user_id().find(&user_id).is_some() {
+        return Err("This account is suspended".to_string());
     }
 
     // Signing in from a new browser moves the account there. Signing in again
@@ -123,14 +103,12 @@ pub fn login_user(ctx: &ReducerContext, username: String, password: String) -> R
         leave_all_rooms(ctx, user.id);
     }
 
-    // Update identity to current session and last_seen
+    log::info!("User logged in: {}", user.username);
     ctx.db.user().id().update(User {
         identity: ctx.sender(),
         last_seen: ctx.timestamp,
         ..user
     });
-
-    log::info!("User logged in: {}", username);
     Ok(())
 }
 
@@ -159,7 +137,7 @@ pub fn require_user(ctx: &ReducerContext) -> Result<User, String> {
 
 /// Create a new player identity for the authenticated user.
 /// A user can have multiple player identities.
-/// The player inherits the user's category preferences (or defaults to categories with ID < 100).
+/// The player inherits the user's category preferences (or defaults to the non-adult categories).
 #[reducer]
 pub fn create_player(ctx: &ReducerContext, player_name: String) -> Result<(), String> {
     let user = require_user(ctx)?;
@@ -173,13 +151,18 @@ pub fn create_player(ctx: &ReducerContext, player_name: String) -> Result<(), St
         return Err("Player name already taken".to_string());
     }
 
-    let new_player = ctx.db.player().insert(Player {
-        id: 0,
-        user_id: user.id,
-        username: player_name.clone(),
-        xp: 0,
-        created_at: ctx.timestamp,
-    });
+    // Seeded players have fixed IDs; see `insert_user`
+    let new_player = (0..1000)
+        .find_map(|_| {
+            ctx.db.player().try_insert(Player {
+                id: 0,
+                user_id: user.id,
+                username: player_name.clone(),
+                xp: 0,
+                created_at: ctx.timestamp,
+            }).ok()
+        })
+        .ok_or("Could not create the player. Please try again")?;
 
     // Copy user preferences to the new player
     crate::reducers::preferences::copy_user_prefs_to_player(ctx, user.id, new_player.id);

@@ -3,15 +3,19 @@
 //! Players can update PlayerActivity records for themselves or other players
 //! in the same room.
 
-use spacetimedb::{reducer, ReducerContext, Table};
+use std::collections::{BTreeMap, BTreeSet};
+
+use spacetimedb::{reducer, Identity, ReducerContext, Table};
 
 use crate::models::player::{player, player_category_preference};
 use crate::models::room::room_member;
 use crate::models::player_activity::{player_activity, player_unlocked_activity, prerequisite_vouch, PlayerActivity, PlayerUnlockedActivity, PrerequisiteVouch};
-use crate::models::activity::{activity, activity_prerequisite, category};
+use crate::models::activity::{activity, activity_listing, activity_prerequisite, category, ActivityListing};
 use crate::models::enums::ActivityStatus;
+use crate::models::session::session;
+use crate::models::user::user;
 use crate::reducers::auth::require_user;
-use crate::Player;
+use crate::{Activity, Player};
 
 /// Helper: Get a player that belongs to the authenticated user.
 fn get_user_player(ctx: &ReducerContext, player_id: u64) -> Result<Player, String> {
@@ -424,121 +428,125 @@ pub fn clear_category_preferences(ctx: &ReducerContext, player_id: u64) -> Resul
 /// New activities are added with is_new=true. Activities that are no longer
 /// available (due to completion or preference change) are removed.
 pub fn refresh_unlocked_activities(ctx: &ReducerContext, player_id: u64) {
-    let player = match ctx.db.player().id().find(&player_id) {
-        Some(p) => p,
-        None => {
-            log::warn!("Cannot refresh activities for unknown player {}", player_id);
-            return;
+    refresh_unlocked(ctx, player_id, None);
+}
+
+/// Re-check one activity for everyone online, after an admin changed or removed
+/// it. Players who are offline are refreshed when they next pick a persona.
+pub fn refresh_activity_for_online_players(ctx: &ReducerContext, activity_id: u64) {
+    let online: BTreeSet<Identity> = ctx.db.session().iter().map(|s| s.identity).collect();
+    for user in online.iter().filter_map(|identity| ctx.db.user().identity().find(identity)) {
+        for player in ctx.db.player().user_id().filter(&user.id) {
+            refresh_unlocked(ctx, player.id, Some(activity_id));
         }
+    }
+}
+
+/// Recompute a player's unlocked activities, or only the one given.
+///
+/// This runs for everyone in the room after each activity, so it reads every
+/// table once and only writes what differs.
+fn refresh_unlocked(ctx: &ReducerContext, player_id: u64, only: Option<u64>) {
+    let Some(player) = ctx.db.player().id().find(&player_id) else {
+        log::warn!("Cannot refresh activities for unknown player {player_id}");
+        return;
     };
     
-    // Get player's category preferences
-    // Presence in the table means the category is selected
-    let preferences: Vec<u64> = ctx.db.player_category_preference()
+    // None selected means every category
+    let preferences: BTreeSet<u64> = ctx.db.player_category_preference()
         .player_id()
         .filter(&player_id)
         .map(|p| p.category_id)
         .collect();
-    let has_preferences = !preferences.is_empty();
     
-    // Get completed activity IDs
-    let completed_activities: Vec<u64> = ctx.db.player_activity()
-        .player_id()
-        .filter(&player_id)
+    let progress: Vec<_> = ctx.db.player_activity().player_id().filter(&player_id).collect();
+    let completed: BTreeSet<u64> = progress.iter()
         .filter(|pa| pa.status == ActivityStatus::Completed)
         .map(|pa| pa.activity_id)
         .collect();
+    let vouched: BTreeSet<u64> = progress.iter().filter(|pa| pa.vouched).map(|pa| pa.activity_id).collect();
     
-    // Get vouched activity IDs
-    let vouched_activities: Vec<u64> = ctx.db.player_activity()
-        .player_id()
-        .filter(&player_id)
-        .filter(|pa| pa.vouched)
-        .map(|pa| pa.activity_id)
+    // Activities with a prerequisite that this player has yet to complete
+    let blocked: BTreeSet<u64> = ctx.db.activity_prerequisite().iter()
+        .filter(|p| !completed.contains(&p.prerequisite_id) && !vouched.contains(&p.activity_id))
+        .map(|p| p.activity_id)
         .collect();
     
-    // Get currently unlocked activity IDs
-    let currently_unlocked: Vec<u64> = ctx.db.player_unlocked_activity()
+    let category_names: BTreeMap<u64, String> = ctx.db.category().iter().map(|c| (c.id, c.name)).collect();
+    let mut unlocked: BTreeMap<u64, PlayerUnlockedActivity> = ctx.db.player_unlocked_activity()
         .player_id()
         .filter(&player_id)
-        .map(|ua| ua.activity_id)
+        .filter(|ua| only.is_none_or(|only| only == ua.activity_id))
+        .map(|ua| (ua.activity_id, ua))
         .collect();
     
-    let mut newly_unlocked = Vec::new();
-    let mut still_unlocked = Vec::new();
-    
-    // Check each activity
-    for act in ctx.db.activity().iter() {
-        // Check XP requirement
-        if act.xp_required > player.xp {
+    let activities: Vec<Activity> = match only {
+        Some(id) => ctx.db.activity().id().find(&id).into_iter().collect(),
+        None => ctx.db.activity().iter().collect(),
+    };
+    for act in activities {
+        let is_available = act.xp_required <= player.xp
+            && (preferences.is_empty() || preferences.contains(&act.category_id))
+            && !completed.contains(&act.id)
+            && !blocked.contains(&act.id);
+        if !is_available {
             continue;
         }
         
-        // Check category preference
-        if has_preferences && !preferences.contains(&act.category_id) {
-            continue;
-        }
-        
-        // Skip completed activities
-        if completed_activities.contains(&act.id) {
-            continue;
-        }
-        
-        // Check prerequisites
-        let prereqs_met = check_prerequisites_met(
-            ctx,
-            act.id,
-            &completed_activities,
-            &vouched_activities,
-        );
-        
-        if !prereqs_met {
-            continue;
-        }
-        
-        // Activity is available
-        if currently_unlocked.contains(&act.id) {
-            still_unlocked.push(act.id);
-        } else {
-            newly_unlocked.push(act.clone());
-        }
-    }
-    
-    // Remove activities that are no longer unlocked
-    let to_remove: Vec<_> = ctx.db.player_unlocked_activity()
-        .player_id()
-        .filter(&player_id)
-        .filter(|ua| !still_unlocked.contains(&ua.activity_id) && 
-                     !newly_unlocked.iter().any(|a| a.id == ua.activity_id))
-        .collect();
-    
-    for ua in to_remove {
-        ctx.db.player_unlocked_activity().id().delete(&ua.id);
-    }
-    
-    // Add newly unlocked activities
-    for act in newly_unlocked {
-        let category_name = ctx.db.category().id().find(&act.category_id)
-            .map(|c| c.name.clone())
-            .unwrap_or_else(|| "Unknown".to_string());
-        
-        ctx.db.player_unlocked_activity().insert(PlayerUnlockedActivity {
-            id: 0,
+        let old = unlocked.remove(&act.id);
+        let new = PlayerUnlockedActivity {
+            id: old.as_ref().map_or(0, |row| row.id),
             player_id,
             activity_id: act.id,
-            activity_name: act.name.clone(),
-            activity_description: act.description.clone(),
+            category_name: category_names.get(&act.category_id).cloned().unwrap_or_else(|| "Unknown".to_string()),
+            activity_name: act.name,
+            activity_description: act.description,
             category_id: act.category_id,
-            category_name,
             kind: act.kind,
             xp_required: act.xp_required,
             xp_reward: act.xp_reward,
-            unlocked_at: ctx.timestamp,
-            is_new: true,
-        });
-        
-        log::info!("Player {} unlocked activity: {} ({})", 
-            player_id, act.name, act.id);
+            unlocked_at: old.as_ref().map_or(ctx.timestamp, |row| row.unlocked_at),
+            is_new: old.as_ref().is_none_or(|row| row.is_new),
+        };
+        match old {
+            None => {
+                log::info!("Player {} unlocked activity: {} ({})", player_id, new.activity_name, new.activity_id);
+                ctx.db.player_unlocked_activity().insert(new);
+            }
+            // An admin changed the activity
+            Some(old) if old != new => {
+                ctx.db.player_unlocked_activity().id().update(new);
+            }
+            Some(_) => {}
+        }
+    }
+    
+    // What is left is no longer available
+    for id in unlocked.values().map(|row| row.id) {
+        ctx.db.player_unlocked_activity().id().delete(&id);
+    }
+}
+
+/// Bring an activity's [`ActivityListing`] up to date. Call this after any change
+/// to the activity, and after its category became adult or stopped being so.
+pub fn update_listing(ctx: &ReducerContext, activity_id: u64) {
+    let listings = ctx.db.activity_listing().activity_id();
+    let category = ctx.db.activity().id().find(&activity_id)
+        .and_then(|a| ctx.db.category().id().find(&a.category_id));
+    let Some(category) = category else {
+        listings.delete(&activity_id);
+        return;
+    };
+    let new = ActivityListing { activity_id, category_id: category.id, adult: category.adult };
+    match listings.find(&activity_id) {
+        None => {
+            ctx.db.activity_listing().insert(new);
+        }
+        // An unchanged row is not written, as everyone's views depend on it
+        Some(old) if old != new => {
+            listings.update(new);
+        }
+        Some(_) => {}
     }
 }
 

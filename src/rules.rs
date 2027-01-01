@@ -3,20 +3,20 @@
 //! The decisions are plain functions so they can be unit tested; the database
 //! lookups that feed them are at the bottom.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use spacetimedb::LocalReadOnly;
+use spacetimedb::{Identity, LocalReadOnly};
 
-use crate::models::activity::activity__view;
+use crate::models::activity::{activity_listing__view, category__view};
+use crate::models::admin::site__view;
 use crate::models::enums::ActivityStatus;
-use crate::models::player::player_category_preference__view;
+use crate::models::player::{player__view, player_category_preference__view};
 use crate::models::player_activity::{
     player_activity__view, player_not_wanted_activity__view, player_unlocked_activity__view,
 };
 use crate::models::room::room_member__view;
-
-/// Categories with an ID below this are the defaults for players without preferences.
-pub const DEFAULT_CATEGORY_THRESHOLD: u64 = 100;
+use crate::models::session::session__view;
+use crate::models::user::user__view;
 
 /// What one room member contributes to the shared activity list.
 #[derive(Default)]
@@ -24,17 +24,29 @@ pub struct MemberRules {
     pub unlocked: BTreeSet<u64>,
     /// Activities already done. They can be repeated with someone who hasn't.
     pub completed: BTreeSet<u64>,
-    /// Chosen categories. Empty means the defaults.
+    /// Chosen categories. Empty means every non-adult one.
     pub categories: BTreeSet<u64>,
     pub not_wanted: BTreeSet<u64>,
+    /// Whether adult content may be shown to them, see [`adult_allowed`].
+    pub adult_allowed: bool,
+}
+
+/// What the rules need to know about an activity's category.
+#[derive(Clone, Copy)]
+pub struct Category {
+    pub id: u64,
+    pub adult: bool,
 }
 
 impl MemberRules {
-    fn allows_category(&self, category_id: u64) -> bool {
+    fn allows_category(&self, category: Category) -> bool {
+        if category.adult && !self.adult_allowed {
+            return false;
+        }
         if self.categories.is_empty() {
-            category_id < DEFAULT_CATEGORY_THRESHOLD
+            !category.adult
         } else {
-            self.categories.contains(&category_id)
+            self.categories.contains(&category.id)
         }
     }
 }
@@ -43,7 +55,7 @@ impl MemberRules {
 /// rest, in every member's categories, and marked "not wanted" by nobody.
 pub fn shared_activity_ids(
     members: &[MemberRules],
-    category_of: impl Fn(u64) -> Option<u64>,
+    category_of: impl Fn(u64) -> Option<Category>,
 ) -> Vec<u64> {
     // Completing an activity removes it from that member's unlocked list
     let new_to_someone: BTreeSet<u64> = members.iter().flat_map(|m| &m.unlocked).copied().collect();
@@ -106,10 +118,50 @@ pub fn room_available_activity_ids(db: &LocalReadOnly, room_id: u64) -> Vec<u64>
                 .filter(&seat.player_id)
                 .map(|nw| nw.activity_id)
                 .collect(),
+            adult_allowed: player_identity(db, seat.player_id).is_some_and(|id| adult_allowed(db, id)),
         })
         .collect();
 
-    shared_activity_ids(&members, |id| db.activity().id().find(&id).map(|a| a.category_id))
+    let activities = visible_activities(db, true);
+    shared_activity_ids(&members, |id| activities.get(&id).copied())
+}
+
+fn player_identity(db: &LocalReadOnly, player_id: u64) -> Option<Identity> {
+    let player = db.player().id().find(&player_id)?;
+    db.user().id().find(&player.user_id).map(|u| u.identity)
+}
+
+/// The values of an `adult` column that someone with this permission may see.
+fn ratings(adult_allowed: bool) -> impl Iterator<Item = bool> {
+    [false, true].into_iter().filter(move |adult| adult_allowed || !adult)
+}
+
+/// The category of every activity that someone with this permission may see.
+pub fn visible_activities(db: &LocalReadOnly, adult_allowed: bool) -> BTreeMap<u64, Category> {
+    ratings(adult_allowed)
+        .flat_map(|adult| db.activity_listing().adult().filter(adult))
+        .map(|a| (a.activity_id, Category { id: a.category_id, adult: a.adult }))
+        .collect()
+}
+
+/// Every category that someone with this permission may see.
+pub fn visible_categories(db: &LocalReadOnly, adult_allowed: bool) -> BTreeSet<u64> {
+    ratings(adult_allowed).flat_map(|adult| db.category().adult().filter(adult)).map(|c| c.id).collect()
+}
+
+/// Whether adult content may be sent to this visitor.
+///
+/// Every tab they have open must be on a domain with adult mode on, because all
+/// their tabs receive the same data.
+pub fn adult_allowed(db: &LocalReadOnly, identity: Identity) -> bool {
+    let mut tabs = db.session().identity().filter(&identity).peekable();
+    tabs.peek().is_some()
+        && tabs.all(|tab| db.site().domain().find(&tab.domain).is_some_and(|site| site.adult))
+}
+
+/// Whether an activity exists and may be shown to someone with this permission.
+pub fn activity_visible(db: &LocalReadOnly, activity_id: u64, adult_allowed: bool) -> bool {
+    db.activity_listing().activity_id().find(&activity_id).is_some_and(|a| adult_allowed || !a.adult)
 }
 
 #[cfg(test)]
@@ -121,18 +173,21 @@ mod tests {
             unlocked: unlocked.iter().copied().collect(),
             categories: categories.iter().copied().collect(),
             not_wanted: not_wanted.iter().copied().collect(),
+            adult_allowed: true,
             ..Default::default()
         }
     }
 
-    /// Activities 1-9 are in category 1, 10-19 in category 2, 20+ in category 1000.
-    fn category(id: u64) -> Option<u64> {
-        Some(match id {
-            1..=9 => 1,
-            10..=19 => 2,
-            20..=29 => 1000,
+    /// Activities 1-9 are in category 1, 10-19 in category 2, 20-29 in the adult
+    /// category 3.
+    fn category(id: u64) -> Option<Category> {
+        let (id, adult) = match id {
+            1..=9 => (1, false),
+            10..=19 => (2, false),
+            20..=29 => (3, true),
             _ => return None,
-        })
+        };
+        Some(Category { id, adult })
     }
 
     #[test]
@@ -168,9 +223,17 @@ mod tests {
     }
 
     #[test]
-    fn no_preferences_means_default_categories_only() {
-        let members = [member(&[1, 20], &[], &[]), member(&[1, 20], &[1, 1000], &[])];
+    fn no_preferences_means_no_adult_categories() {
+        let members = [member(&[1, 20], &[], &[]), member(&[1, 20], &[1, 3], &[])];
         assert_eq!(shared_activity_ids(&members, category), [1]);
+    }
+
+    #[test]
+    fn one_member_on_a_non_adult_domain_removes_adult_for_all() {
+        let chooses_adult = || member(&[1, 20], &[1, 3], &[]);
+        assert_eq!(shared_activity_ids(&[chooses_adult(), chooses_adult()], category), [1, 20]);
+        let non_adult = MemberRules { adult_allowed: false, ..chooses_adult() };
+        assert_eq!(shared_activity_ids(&[chooses_adult(), non_adult], category), [1]);
     }
 
     #[test]

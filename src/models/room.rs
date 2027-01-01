@@ -90,6 +90,16 @@ pub struct RoomMember {
     pub joined_at: Timestamp,
 }
 
+/// A Room with at least one person in it.
+///
+/// Empty rooms stay open, so this is what tells the busy ones apart without
+/// scanning them all.
+#[table(accessor = occupied_room)]
+pub struct OccupiedRoom {
+    #[primary_key]
+    pub room_id: u64,
+}
+
 /// An invitation to join an activity within a Room.
 ///
 /// Invitations are between players already in the same Room.

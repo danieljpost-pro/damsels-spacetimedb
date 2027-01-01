@@ -16,6 +16,10 @@ pub struct Session {
     #[index(btree)]
     pub identity: Identity,
 
+    /// The domain the page was loaded from, or empty if the proxy did not vouch
+    /// for one.
+    pub domain: String,
+
     /// When the session started.
     pub started_at: Timestamp,
 }

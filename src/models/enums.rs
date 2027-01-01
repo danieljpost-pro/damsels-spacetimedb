@@ -9,7 +9,7 @@ use spacetimedb::SpacetimeType;
 pub enum UserRole {
     /// A game participant. Can create/join rooms and update PlayerActivity.
     Player,
-    /// A system administrator. Can seed data and manage the system.
+    /// A system administrator. Can use the admin page.
     Admin,
 }
 
@@ -24,14 +24,6 @@ pub enum PlayerRole {
     Observer,
     /// Photographer — documents the activity.
     Photographer,
-    /// Activity Admin — can create/edit activities.
-    /// 
-    /// # Development Only
-    /// 
-    /// This variant is only available when compiled with `--features dev`.
-    /// It is excluded from production builds entirely.
-    #[cfg(feature = "dev")]
-    ActivityAdmin,
 }
 
 /// Status of an Activity for a specific Player.

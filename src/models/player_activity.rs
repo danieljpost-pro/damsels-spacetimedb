@@ -96,6 +96,7 @@ pub struct PlayerNotWantedActivity {
 ///
 /// Clients subscribe to this table to receive real-time updates about newly
 /// available activities.
+#[derive(Clone, PartialEq)]
 #[table(accessor = player_unlocked_activity)]
 pub struct PlayerUnlockedActivity {
     /// Unique identifier.

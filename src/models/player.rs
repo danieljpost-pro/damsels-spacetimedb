@@ -35,7 +35,7 @@ pub struct Player {
 /// A player's preference for a specific activity category.
 ///
 /// If a player has any preferences, only activities in those preferred categories
-/// will be available. If no preferences exist, categories with ID < 100 are assumed.
+/// will be available. If no preferences exist, the non-adult categories are assumed.
 #[table(accessor = player_category_preference)]
 pub struct PlayerCategoryPreference {
     /// Unique identifier.

@@ -5,10 +5,12 @@
 
 use spacetimedb::{Identity, ReducerContext, Table};
 
-use crate::models::enums::{PlayerRole, RoomActivityStatus};
+use crate::models::enums::{PlayerRole, RoomActivityStatus, RoomInvitationStatus};
 use crate::models::player::{player, Player};
-use crate::models::room::{room, room_member, Room, RoomMember};
-use crate::models::room_activity::{activity_participant, room_activity};
+use crate::models::room::{
+    occupied_room, room, room_invitation, room_member, OccupiedRoom, Room, RoomInvitation, RoomMember,
+};
+use crate::models::room_activity::{activity_participant, activity_under_way, room_activity};
 use crate::models::session::session;
 use crate::rules::room_owner;
 
@@ -59,7 +61,7 @@ pub fn take_seat(ctx: &ReducerContext, room_id: u64, player: &Player, role: Play
             joined_at: ctx.timestamp,
         });
     }
-    settle_owner(ctx, room_id);
+    settle_room(ctx, room_id);
 }
 
 /// Give up a player's seat. Returns false if they had none.
@@ -73,7 +75,7 @@ pub fn leave_room_internal(ctx: &ReducerContext, room_id: u64, player_id: u64) -
         ctx.db.room_member().id().delete(&seat.id);
     }
     if !seats.is_empty() {
-        settle_owner(ctx, room_id);
+        settle_room(ctx, room_id);
     }
     !seats.is_empty()
 }
@@ -98,6 +100,7 @@ pub fn empty_room(ctx: &ReducerContext, room_id: u64) {
     for seat_id in seats {
         ctx.db.room_member().id().delete(&seat_id);
     }
+    settle_room(ctx, room_id);
     let unfinished: Vec<u64> = ctx.db.room_activity()
         .room_id()
         .filter(&room_id)
@@ -105,14 +108,44 @@ pub fn empty_room(ctx: &ReducerContext, room_id: u64) {
         .map(|ra| ra.id)
         .collect();
     for id in unfinished {
-        ctx.db.activity_participant().room_activity_id().delete(&id);
-        ctx.db.room_activity().id().delete(&id);
+        drop_room_activity(ctx, id);
     }
 }
 
-/// Hand the room to its longest-present member if the owner is gone.
-/// An empty room keeps its old owner until someone joins and takes over.
-fn settle_owner(ctx: &ReducerContext, room_id: u64) {
+/// Close a room for good: nobody can join again and its invitations end.
+pub fn shut_room(ctx: &ReducerContext, room: Room) {
+    let room_id = room.id;
+    ctx.db.room().id().update(Room { is_open: false, ..room });
+    empty_room(ctx, room_id);
+    for inv in ctx.db.room_invitation().room_id().filter(&room_id) {
+        if inv.status == RoomInvitationStatus::Active {
+            ctx.db.room_invitation().id().update(RoomInvitation {
+                status: RoomInvitationStatus::Revoked,
+                ..inv
+            });
+        }
+    }
+}
+
+/// Remove an unfinished activity without a trace.
+pub fn drop_room_activity(ctx: &ReducerContext, room_activity_id: u64) {
+    ctx.db.activity_participant().room_activity_id().delete(&room_activity_id);
+    ctx.db.activity_under_way().room_activity_id().delete(&room_activity_id);
+    ctx.db.room_activity().id().delete(&room_activity_id);
+}
+
+/// Update what depends on who is seated: whether the room is occupied, and its
+/// owner. If the owner is gone, the longest-present member takes over. An empty
+/// room keeps its old owner until someone joins.
+fn settle_room(ctx: &ReducerContext, room_id: u64) {
+    let is_occupied = ctx.db.room_member().room_id().filter(&room_id).next().is_some();
+    let was_occupied = ctx.db.occupied_room().room_id().find(&room_id).is_some();
+    if is_occupied && !was_occupied {
+        ctx.db.occupied_room().insert(OccupiedRoom { room_id });
+    } else if was_occupied && !is_occupied {
+        ctx.db.occupied_room().room_id().delete(&room_id);
+    }
+
     let Some(room) = ctx.db.room().id().find(&room_id) else {
         return;
     };

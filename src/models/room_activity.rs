@@ -39,6 +39,13 @@ pub struct RoomActivity {
     pub completed_at: Option<Timestamp>,
 }
 
+/// A RoomActivity in progress. Lets the admin page count them without a scan.
+#[table(accessor = activity_under_way)]
+pub struct ActivityUnderWay {
+    #[primary_key]
+    pub room_activity_id: u64,
+}
+
 /// A completed RoomActivity whose room has returned to the lobby.
 ///
 /// Kept apart from `RoomActivity` because clients receive that type, so adding

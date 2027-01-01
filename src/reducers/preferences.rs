@@ -2,7 +2,7 @@
 //!
 //! Users have preferences that act as templates for new Players.
 //! When a Player is created, the User's preferences are copied to the Player.
-//! If no preferences are set, categories with ID < 100 are assumed as defaults.
+//! If no preferences are set, the non-adult categories are assumed as defaults.
 
 use spacetimedb::{reducer, ReducerContext, Table};
 
@@ -11,10 +11,9 @@ use crate::models::player::{player_category_preference, PlayerCategoryPreference
 use crate::models::activity::category;
 use crate::reducers::activity::refresh_unlocked_activities;
 use crate::reducers::auth::require_user;
-use crate::rules::DEFAULT_CATEGORY_THRESHOLD;
 
 
-/// Initialize user preferences with default categories (ID < 100).
+/// Initialize user preferences with the non-adult categories.
 /// Called automatically when the user first opens the preferences dialog.
 #[reducer]
 pub fn init_user_preferences(ctx: &ReducerContext) -> Result<(), String> {
@@ -31,10 +30,10 @@ pub fn init_user_preferences(ctx: &ReducerContext) -> Result<(), String> {
         return Ok(());
     }
     
-    // Get all categories with ID < 100 and create preferences for them
+    // Create a preference for each non-adult category
     let default_categories: Vec<_> = ctx.db.category()
         .iter()
-        .filter(|c| c.id < DEFAULT_CATEGORY_THRESHOLD)
+        .filter(|c| !c.adult)
         .collect();
     
     for cat in default_categories {
@@ -150,10 +149,10 @@ pub fn copy_user_prefs_to_player(ctx: &ReducerContext, user_id: u64, player_id: 
         .collect();
     
     if user_prefs.is_empty() {
-        // No user preferences, use defaults (categories with ID < 100)
+        // No user preferences, use defaults (the non-adult categories)
         let default_categories: Vec<_> = ctx.db.category()
             .iter()
-            .filter(|c| c.id < DEFAULT_CATEGORY_THRESHOLD)
+            .filter(|c| !c.adult)
             .collect();
         
         for cat in default_categories {
@@ -297,26 +296,5 @@ pub fn set_player_category_preferences(
     refresh_unlocked_activities(ctx, player_id);
     
     log::info!("Player {} set {} category preferences", player_id, category_ids.len());
-    Ok(())
-}
-
-/// Request a refresh of the category subscription.
-/// 
-/// This reducer serves as a synchronization point - calling it successfully
-/// confirms the WebSocket connection is active and subscriptions should be
-/// populated. The actual category data comes through the subscription.
-/// 
-/// Logs the category count for debugging purposes.
-#[reducer]
-pub fn refresh_categories(ctx: &ReducerContext) -> Result<(), String> {
-    let _user = require_user(ctx)?;
-    
-    let count = ctx.db.category().iter().count();
-    let default_count = ctx.db.category().iter().filter(|c| c.id < DEFAULT_CATEGORY_THRESHOLD).count();
-    let adult_count = count - default_count;
-    
-    log::info!("[Categories] Total: {}, Default (ID<100): {}, Adult (ID>=100): {}", 
-        count, default_count, adult_count);
-    
     Ok(())
 }

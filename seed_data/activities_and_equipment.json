@@ -5,96 +5,112 @@
   "categories": [
     {
       "id": 1,
+      "adult": false,
       "name": "Icebreakers",
       "description": "Light introductory activities to warm up and build comfort",
       "display_order": 1
     },
     {
       "id": 5,
+      "adult": false,
       "name": "Sports & Games",
       "description": "Competitive and recreational sports and games for couples and groups",
       "display_order": 2
     },
     {
       "id": 12,
+      "adult": false,
       "name": "Trust Building",
       "description": "Activities focused on establishing trust and connection between participants",
       "display_order": 3
     },
     {
       "id": 14,
+      "adult": false,
       "name": "Challenges",
       "description": "More advanced activities that push comfort zones",
       "display_order": 4
     },
     {
       "id": 15,
+      "adult": false,
       "name": "Creative Expression",
       "description": "Activities focused on artistic and creative exploration",
       "display_order": 5
     },
     {
       "id": 17,
+      "adult": false,
       "name": "Mindfulness",
       "description": "Meditation and mindfulness practices for deeper connection",
       "display_order": 6
     },
     {
       "id": 19,
+      "adult": false,
       "name": "Communication Games",
       "description": "Games and activities focused on verbal and non-verbal communication",
       "display_order": 7
     },
     {
       "id": 23,
+      "adult": false,
       "name": "Photography",
       "description": "Artistic photography techniques for capturing intimate moments",
       "display_order": 8
     },
     {
       "id": 1013,
+      "adult": true,
       "name": "Sensory Exploration",
       "description": "Activities exploring different senses and sensations",
       "display_order": 9
     },
     {
       "id": 1016,
+      "adult": true,
       "name": "Physical Play",
       "description": "Activities involving movement and physical interaction",
       "display_order": 10
     },
     {
       "id": 1018,
+      "adult": true,
       "name": "Role Play",
       "description": "Creative scenarios and character exploration",
       "display_order": 11
     },
     {
       "id": 1020,
+      "adult": true,
       "name": "Bondage Basics",
       "description": "Introduction to consensual restraint and rope work",
       "display_order": 12
     },
     {
       "id": 1021,
+      "adult": true,
       "name": "Massage & Bodywork",
       "description": "Therapeutic and sensual massage techniques",
       "display_order": 13
     },
     {
       "id": 1022,
+      "adult": true,
       "name": "Power Exchange",
       "description": "Consensual power dynamics and D/s exploration",
       "display_order": 14
     },
     {
       "id": 1024,
+      "adult": true,
       "name": "Boudoir Photography",
       "description": "Sensual and tasteful boudoir-style photography for couples",
       "display_order": 15
     },
     {
       "id": 1025,
+      "adult": true,
       "name": "Advanced Bondage",
       "description": "Complex rope work, suspension preparation, and advanced restraint techniques",
       "display_order": 16

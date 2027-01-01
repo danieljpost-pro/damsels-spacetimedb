@@ -24,11 +24,12 @@ pub struct User {
     #[unique]
     pub username: String,
 
-    /// Password hash (bcrypt or similar).
-    /// Stored as hex string of the hash.
+    /// Salted SHA-256 of the login key the browser derives from the password,
+    /// as a hex string.
     pub password_hash: String,
 
     /// User's role in the system.
+    #[index(btree)]
     pub role: UserRole,
 
     /// When the user account was created.
@@ -44,7 +45,7 @@ pub struct User {
 /// when the Player is created. Users can set default preferences that
 /// all their new Players will inherit.
 ///
-/// If a user has no preferences stored, categories with ID < 100 are assumed.
+/// If a user has no preferences stored, the non-adult categories are assumed.
 #[table(accessor = user_category_preference)]
 pub struct UserCategoryPreference {
     /// Unique identifier.

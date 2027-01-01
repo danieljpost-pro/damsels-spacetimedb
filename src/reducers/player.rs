@@ -10,7 +10,7 @@ use crate::models::player::{player, Player};
 use crate::models::room::{room, room_member, room_invitation, Room, RoomMember, RoomInvitation};
 use crate::models::enums::{PlayerRole, RoomInvitationStatus};
 use crate::reducers::auth::require_user;
-use crate::reducers::seats::{empty_room, leave_room_internal, require_session, take_seat};
+use crate::reducers::seats::{leave_room_internal, require_session, shut_room, take_seat};
 use crate::utils::{generate_invitation_token, generate_room_code};
 
 /// Helper: Get a player that belongs to the authenticated user.
@@ -225,21 +225,7 @@ pub fn close_room(ctx: &ReducerContext, player_id: u64, room_id: u64) -> Result<
         return Err("Room is already closed".to_string());
     }
     
-    ctx.db.room().id().update(Room {
-        is_open: false,
-        ..room
-    });
-    empty_room(ctx, room_id);
-    
-    // Invalidate all active invitations
-    for inv in ctx.db.room_invitation().room_id().filter(&room_id) {
-        if inv.status == RoomInvitationStatus::Active {
-            ctx.db.room_invitation().id().update(RoomInvitation {
-                status: RoomInvitationStatus::Revoked,
-                ..inv
-            });
-        }
-    }
+    shut_room(ctx, room);
     
     log::info!("Player {} closed room {}", player.id, room_id);
     Ok(())

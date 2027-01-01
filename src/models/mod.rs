@@ -7,6 +7,7 @@
 
 // Modules are pub(crate) — accessible within the crate for trait imports,
 // but not exposed externally
+pub(crate) mod admin;
 pub(crate) mod enums;
 pub(crate) mod user;
 pub(crate) mod player;
@@ -19,6 +20,7 @@ pub(crate) mod room_activity;
 pub(crate) mod session;
 
 // Explicit public exports — only types, not traits
+pub use admin::{ActivityStats, AdminLog, AdminLogHead, ModuleOwner, Site, SiteSecret, SuspendedUser};
 pub use enums::{ActivityKind, ActivityStatus, InvitationStatus, PlayerRole, RoomActivityStatus, RoomInvitationStatus, UserRole};
 pub use user::{User, UserCategoryPreference};
 pub use player::{Player, PlayerCategoryPreference};
@@ -26,7 +28,7 @@ pub use activity::{Activity, ActivityCategory, ActivityPrerequisite};
 pub use equipment::{ActivityEquipment, Equipment};
 pub use player_activity::{PlayerActivity, PlayerNotWantedActivity, PlayerUnlockedActivity, PrerequisiteVouch};
 pub use player_history::PlayerHistory;
-pub use room::{Invitation, Room, RoomInvitation, RoomMember};
-pub use room_activity::{ActivityParticipant, ClosedRoomActivity, RoomActivity};
+pub use room::{Invitation, OccupiedRoom, Room, RoomInvitation, RoomMember};
+pub use room_activity::{ActivityParticipant, ActivityUnderWay, ClosedRoomActivity, RoomActivity};
 pub use session::Session;
 

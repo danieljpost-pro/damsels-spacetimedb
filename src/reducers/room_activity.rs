@@ -13,11 +13,14 @@ use crate::models::activity::activity;
 use crate::models::player::{player, Player};
 use crate::models::room::room_member;
 use crate::models::room_activity::{
-    activity_participant, closed_room_activity, room_activity, ActivityParticipant, ClosedRoomActivity, RoomActivity,
+    activity_participant, activity_under_way, closed_room_activity, room_activity, ActivityParticipant,
+    ActivityUnderWay, ClosedRoomActivity, RoomActivity,
 };
 use crate::models::player_activity::{player_activity, player_not_wanted_activity, PlayerActivity, PlayerNotWantedActivity};
 use crate::models::enums::{ActivityStatus, RoomActivityStatus};
+use crate::models::admin::{activity_stats, ActivityStats};
 use crate::reducers::auth::require_user;
+use crate::reducers::seats::drop_room_activity;
 use crate::reducers::activity::refresh_unlocked_activities;
 use crate::rules::{pick_weighted, room_available_activity_ids};
 
@@ -50,7 +53,7 @@ fn verify_room_membership(ctx: &ReducerContext, player_id: u64, room_id: u64) ->
 }
 
 /// Helper: Get the current active room activity (Viewing or InProgress).
-fn get_active_room_activity(ctx: &ReducerContext, room_id: u64) -> Option<RoomActivity> {
+pub fn get_active_room_activity(ctx: &ReducerContext, room_id: u64) -> Option<RoomActivity> {
     ctx.db.room_activity()
         .room_id()
         .filter(&room_id)
@@ -240,12 +243,18 @@ pub fn start_room_activity(
         return Err("Activity is already in progress".to_string());
     }
     
+    // Someone may have joined since it was selected
+    if !room_available_activity_ids(&ctx.as_read_only().db, room_id).contains(&room_act.activity_id) {
+        return Err("This activity is no longer available to everyone in the room".to_string());
+    }
+    
     // Update to InProgress
     ctx.db.room_activity().id().update(RoomActivity {
         status: RoomActivityStatus::InProgress,
         started_at: Some(ctx.timestamp),
         ..room_act.clone()
     });
+    ctx.db.activity_under_way().insert(ActivityUnderWay { room_activity_id: room_act.id });
     
     // Record all room members as participants with their current roles
     for member in ctx.db.room_member().room_id().filter(&room_id) {
@@ -305,6 +314,15 @@ pub fn complete_room_activity(
         completed_at: Some(ctx.timestamp),
         ..room_act.clone()
     });
+    ctx.db.activity_under_way().room_activity_id().delete(&room_act.id);
+    match ctx.db.activity_stats().activity_id().find(&act.id) {
+        Some(stats) => {
+            ctx.db.activity_stats().activity_id().update(ActivityStats { completed: stats.completed + 1, ..stats });
+        }
+        None => {
+            ctx.db.activity_stats().insert(ActivityStats { activity_id: act.id, completed: 1 });
+        }
+    }
     
     // Award XP to the participants who are still in the room. Someone who dropped
     // out and rejoined as the same player still counts.
@@ -426,18 +444,7 @@ pub fn cancel_room_activity(
     let room_act = get_active_room_activity(ctx, room_id)
         .ok_or("No active activity to cancel")?;
     
-    // Delete any participant records (if activity was InProgress)
-    let participants: Vec<_> = ctx.db.activity_participant()
-        .room_activity_id()
-        .filter(&room_act.id)
-        .collect();
-    
-    for participant in participants {
-        ctx.db.activity_participant().id().delete(&participant.id);
-    }
-    
-    // Delete the room activity record entirely
-    ctx.db.room_activity().id().delete(&room_act.id);
+    drop_room_activity(ctx, room_act.id);
     
     log::info!("Player {} cancelled and deleted activity {} in room {}", 
         player.id, room_act.activity_id, room_id);

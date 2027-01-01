@@ -6,10 +6,17 @@
 //! Views read through indexes only, so a change in one room does not
 //! re-evaluate the views of people in other rooms.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use spacetimedb::{view, SpacetimeType, Timestamp, ViewContext};
+use spacetimedb::{view, AnonymousViewContext, SpacetimeType, Timestamp, ViewContext};
 
+use crate::models::activity::{
+    activity__view, activity_prerequisite__view, category__view, Activity, ActivityCategory, ActivityPrerequisite,
+};
+use crate::models::admin::{
+    activity_stats__view, admin_log__view, admin_log_head__view, site__view, ActivityStats, AdminLog, Site,
+};
+use crate::models::equipment::{activity_equipment__view, equipment__view, ActivityEquipment, Equipment};
 use crate::models::enums::{RoomActivityStatus, UserRole};
 use crate::models::player::{player__view, player_category_preference__view, PlayerCategoryPreference};
 use crate::models::player_activity::{
@@ -21,7 +28,9 @@ use crate::models::room_activity::{
     activity_participant__view, closed_room_activity__view, room_activity__view, ActivityParticipant, RoomActivity,
 };
 use crate::models::user::{user__view, user_category_preference__view, User, UserCategoryPreference};
-use crate::rules::room_available_activity_ids;
+use crate::rules::{
+    activity_visible, adult_allowed, room_available_activity_ids, visible_activities, visible_categories, Category,
+};
 
 /// The signed-in user, without password hash or identity.
 #[derive(SpacetimeType)]
@@ -85,6 +94,128 @@ fn visible_player_ids(ctx: &ViewContext) -> BTreeSet<u64> {
     ids
 }
 
+fn caller_sees_adult(ctx: &ViewContext) -> bool {
+    adult_allowed(&ctx.db, ctx.sender())
+}
+
+fn activities_for_caller(ctx: &ViewContext) -> BTreeMap<u64, Category> {
+    visible_activities(&ctx.db, caller_sees_adult(ctx))
+}
+
+fn categories_for_caller(ctx: &ViewContext) -> BTreeSet<u64> {
+    visible_categories(&ctx.db, caller_sees_adult(ctx))
+}
+
+// =============================================================================
+// The catalogue
+//
+// The general part is the same for everyone, so the server works it out once.
+// Adult content is a separate view that is empty unless the caller may see it.
+// =============================================================================
+
+#[view(accessor = general_category, public)]
+fn general_category(ctx: &AnonymousViewContext) -> Vec<ActivityCategory> {
+    ctx.db.category().adult().filter(false).collect()
+}
+
+#[view(accessor = general_activity, public)]
+fn general_activity(ctx: &AnonymousViewContext) -> Vec<Activity> {
+    ctx.db.category().adult().filter(false)
+        .flat_map(|c| ctx.db.activity().category_id().filter(c.id))
+        .collect()
+}
+
+#[view(accessor = adult_category, public)]
+fn adult_category(ctx: &ViewContext) -> Vec<ActivityCategory> {
+    if !caller_sees_adult(ctx) {
+        return Vec::new();
+    }
+    ctx.db.category().adult().filter(true).collect()
+}
+
+#[view(accessor = adult_activity, public)]
+fn adult_activity(ctx: &ViewContext) -> Vec<Activity> {
+    adult_category(ctx)
+        .into_iter()
+        .flat_map(|c| ctx.db.activity().category_id().filter(c.id))
+        .collect()
+}
+
+// =============================================================================
+// For admins only, whatever domain they are on
+// =============================================================================
+
+fn is_admin(ctx: &ViewContext) -> bool {
+    caller(ctx).is_some_and(|u| u.role == UserRole::Admin)
+}
+
+/// Every category, or none if the caller is not an admin.
+#[view(accessor = admin_category, public)]
+fn admin_category(ctx: &ViewContext) -> Vec<ActivityCategory> {
+    if !is_admin(ctx) {
+        return Vec::new();
+    }
+    [false, true].into_iter().flat_map(|adult| ctx.db.category().adult().filter(adult)).collect()
+}
+
+#[view(accessor = admin_activity, public)]
+fn admin_activity(ctx: &ViewContext) -> Vec<Activity> {
+    admin_category(ctx)
+        .into_iter()
+        .flat_map(|c| ctx.db.activity().category_id().filter(c.id))
+        .collect()
+}
+
+#[view(accessor = admin_prerequisite, public)]
+fn admin_prerequisite(ctx: &ViewContext) -> Vec<ActivityPrerequisite> {
+    admin_activity(ctx)
+        .into_iter()
+        .flat_map(|a| ctx.db.activity_prerequisite().activity_id().filter(a.id))
+        .collect()
+}
+
+#[view(accessor = admin_equipment, public)]
+fn admin_equipment(ctx: &ViewContext) -> Vec<Equipment> {
+    if !is_admin(ctx) {
+        return Vec::new();
+    }
+    ctx.db.equipment().name().filter(""..).collect()
+}
+
+#[view(accessor = admin_activity_equipment, public)]
+fn admin_activity_equipment(ctx: &ViewContext) -> Vec<ActivityEquipment> {
+    admin_activity(ctx)
+        .into_iter()
+        .flat_map(|a| ctx.db.activity_equipment().activity_id().filter(a.id))
+        .collect()
+}
+
+#[view(accessor = admin_activity_stats, public)]
+fn admin_activity_stats(ctx: &ViewContext) -> Vec<ActivityStats> {
+    admin_activity(ctx)
+        .into_iter()
+        .filter_map(|a| ctx.db.activity_stats().activity_id().find(&a.id))
+        .collect()
+}
+
+#[view(accessor = admin_site, public)]
+fn admin_site(ctx: &ViewContext) -> Vec<Site> {
+    if !is_admin(ctx) {
+        return Vec::new();
+    }
+    [false, true].into_iter().flat_map(|adult| ctx.db.site().adult().filter(adult)).collect()
+}
+
+/// The latest 200 changes.
+#[view(accessor = admin_history, public)]
+fn admin_history(ctx: &ViewContext) -> Vec<AdminLog> {
+    if !is_admin(ctx) {
+        return Vec::new();
+    }
+    let last = ctx.db.admin_log_head().id().find(&0u8).map_or(0, |h| h.last);
+    (last.saturating_sub(199)..=last).filter_map(|id| ctx.db.admin_log().id().find(&id)).collect()
+}
+
 // =============================================================================
 // The caller's own data
 // =============================================================================
@@ -96,25 +227,31 @@ fn my_user(ctx: &ViewContext) -> Option<UserProfile> {
 
 #[view(accessor = my_user_category_preference, public)]
 fn my_user_category_preference(ctx: &ViewContext) -> Vec<UserCategoryPreference> {
+    let visible = categories_for_caller(ctx);
     caller(ctx)
         .into_iter()
         .flat_map(|u| ctx.db.user_category_preference().user_id().filter(u.id))
+        .filter(|row| visible.contains(&row.category_id))
         .collect()
 }
 
 #[view(accessor = my_player_activity, public)]
 fn my_player_activity(ctx: &ViewContext) -> Vec<PlayerActivity> {
+    let visible = activities_for_caller(ctx);
     own_player_ids(ctx)
         .into_iter()
         .flat_map(|id| ctx.db.player_activity().player_id().filter(id))
+        .filter(|row| visible.contains_key(&row.activity_id))
         .collect()
 }
 
 #[view(accessor = my_unlocked_activity, public)]
 fn my_unlocked_activity(ctx: &ViewContext) -> Vec<PlayerUnlockedActivity> {
+    let visible = activities_for_caller(ctx);
     own_player_ids(ctx)
         .into_iter()
         .flat_map(|id| ctx.db.player_unlocked_activity().player_id().filter(id))
+        .filter(|row| visible.contains_key(&row.activity_id))
         .collect()
 }
 
@@ -152,17 +289,21 @@ fn visible_player(ctx: &ViewContext) -> Vec<VisiblePlayer> {
 
 #[view(accessor = visible_player_category_preference, public)]
 fn visible_player_category_preference(ctx: &ViewContext) -> Vec<PlayerCategoryPreference> {
+    let visible = categories_for_caller(ctx);
     visible_player_ids(ctx)
         .into_iter()
         .flat_map(|id| ctx.db.player_category_preference().player_id().filter(id))
+        .filter(|row| visible.contains(&row.category_id))
         .collect()
 }
 
 #[view(accessor = visible_not_wanted_activity, public)]
 fn visible_not_wanted_activity(ctx: &ViewContext) -> Vec<PlayerNotWantedActivity> {
+    let visible = activities_for_caller(ctx);
     visible_player_ids(ctx)
         .into_iter()
         .flat_map(|id| ctx.db.player_not_wanted_activity().player_id().filter(id))
+        .filter(|row| visible.contains_key(&row.activity_id))
         .collect()
 }
 
@@ -185,10 +326,12 @@ fn visible_room_member(ctx: &ViewContext) -> Vec<RoomMember> {
 /// Current activities in the caller's rooms, and finished ones they took part in
 /// until the room returns to the lobby.
 fn visible_room_activities(ctx: &ViewContext) -> Vec<RoomActivity> {
+    let adult = caller_sees_adult(ctx);
     let own = own_player_ids(ctx);
     current_room_ids(ctx)
         .into_iter()
         .flat_map(|id| ctx.db.room_activity().room_id().filter(id))
+        .filter(|ra| activity_visible(&ctx.db, ra.activity_id, adult))
         .filter(|ra| {
             matches!(ra.status, RoomActivityStatus::Viewing | RoomActivityStatus::InProgress)
                 || (ctx.db.closed_room_activity().room_activity_id().find(ra.id).is_none()
