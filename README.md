@@ -237,7 +237,11 @@ Only for a Parent in the room.
 |---------|-----------|-------------|
 | `set_room_timer` | `player_id, room_id, seconds` | Start a countdown that everyone in the room sees, or replace it |
 | `clear_room_timer` | `player_id, room_id` | Stop it. Completing or cancelling the activity does too |
-| `set_room_dice` | `player_id, room_id, enabled` | Turn "Choose For Me" on or off for the room. It starts on |
+| `set_room_dice` | `player_id, room_id, enabled` | Turn "Choose For Me" on or off for the children. It starts on, and a parent can always roll |
+| `reject_done` | `player_id, room_activity_id, child_player_id` | "Not yet": send a child who said they were done back to the activity |
+
+A child doing an activity calls `claim_done` with `player_id, room_activity_id` to tell the
+parents in the room. It gives no XP; a parent still completes the activity.
 
 ### Category Preferences (`preferences.rs`)
 
@@ -395,7 +399,7 @@ damsels-spacetimedb/
         ├── player.rs       # Room operations
         ├── room.rs         # Additional room management
         ├── activity.rs     # Activity system
-        ├── family.rs       # Parents, expiring XP, timer, dice switch
+        ├── family.rs       # Parents, expiring XP, timer, dice switch, "I'm done!"
         ├── room_activity.rs # Room activity selection & completion
         ├── preferences.rs  # Category preference management
         └── lifecycle.rs    # Connection lifecycle
@@ -461,6 +465,7 @@ SELECT * FROM visible_room_activity
 SELECT * FROM visible_activity_participant
 SELECT * FROM visible_room_timer
 SELECT * FROM visible_room_without_dice
+SELECT * FROM visible_done_claim          -- who says their activity is done
 SELECT * FROM room_available_activity     -- what the whole room can do
 ```
 

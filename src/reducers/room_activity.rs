@@ -20,7 +20,7 @@ use crate::models::player_activity::{player_activity, player_not_wanted_activity
 use crate::models::enums::{ActivityStatus, PlayerRole, RoomActivityStatus};
 use crate::models::admin::{activity_stats, ActivityStats};
 use crate::reducers::auth::require_user;
-use crate::reducers::family::{clear_timer, require_dice, require_parent, schedule_expiry};
+use crate::reducers::family::{clear_done_claims, clear_timer, require_dice, require_parent, schedule_expiry};
 use crate::reducers::seats::drop_room_activity;
 use crate::reducers::activity::refresh_unlocked_activities;
 use crate::rules::{pick_weighted, room_available_activity_ids};
@@ -139,7 +139,7 @@ pub fn select_room_activity(
 ///
 /// # Errors
 /// - Player not in room
-/// - A parent has turned the dice off
+/// - A parent has turned the dice off, and the player is not a parent
 /// - No activities available to the whole room
 /// - Another activity already in progress
 #[reducer]
@@ -150,7 +150,7 @@ pub fn random_room_activity(
 ) -> Result<(), String> {
     let player = get_user_player(ctx, player_id)?;
     verify_room_membership(ctx, player.id, room_id)?;
-    require_dice(ctx, room_id)?;
+    require_dice(ctx, player.id, room_id)?;
     
     // Check for existing in-progress activity
     if let Some(existing) = get_active_room_activity(ctx, room_id) {
@@ -321,6 +321,7 @@ pub fn complete_room_activity(
     });
     ctx.db.activity_under_way().room_activity_id().delete(&room_act.id);
     clear_timer(ctx, room_id);
+    clear_done_claims(ctx, room_act.id);
     match ctx.db.activity_stats().activity_id().find(&act.id) {
         Some(stats) => {
             ctx.db.activity_stats().activity_id().update(ActivityStats { completed: stats.completed + 1, ..stats });

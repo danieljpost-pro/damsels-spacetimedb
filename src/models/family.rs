@@ -1,5 +1,5 @@
 //! What sets a family site such as Chores apart: who the parents are, XP that
-//! expires, the room timer and the dice switch. Empty on other sites.
+//! expires, the room timer, the dice switch and "I'm done!". Empty on other sites.
 
 use spacetimedb::{table, ScheduleAt, Timestamp};
 
@@ -70,4 +70,16 @@ pub struct RoomTimer {
 pub struct RoomWithoutDice {
     #[primary_key]
     pub room_id: u64,
+}
+
+/// A child says their part of an activity is done and waits for a parent to check.
+#[table(accessor = done_claim)]
+pub struct DoneClaim {
+    /// The `ActivityParticipant` who says so.
+    #[primary_key]
+    pub participant_id: u64,
+    #[index(btree)]
+    pub room_activity_id: u64,
+    pub player_id: u64,
+    pub claimed_at: Timestamp,
 }

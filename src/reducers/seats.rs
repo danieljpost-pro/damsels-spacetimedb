@@ -12,7 +12,7 @@ use crate::models::room::{
 };
 use crate::models::room_activity::{activity_participant, activity_under_way, room_activity};
 use crate::models::session::session;
-use crate::reducers::family::clear_timer;
+use crate::reducers::family::{clear_done_claims, clear_timer};
 use crate::rules::room_owner;
 
 /// Whether this identity has a live browser session.
@@ -133,6 +133,7 @@ pub fn drop_room_activity(ctx: &ReducerContext, room_activity_id: u64) {
     if let Some(dropped) = ctx.db.room_activity().id().find(&room_activity_id) {
         clear_timer(ctx, dropped.room_id);
     }
+    clear_done_claims(ctx, room_activity_id);
     ctx.db.activity_participant().room_activity_id().delete(&room_activity_id);
     ctx.db.activity_under_way().room_activity_id().delete(&room_activity_id);
     ctx.db.room_activity().id().delete(&room_activity_id);
