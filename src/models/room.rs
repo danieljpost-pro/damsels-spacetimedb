@@ -90,6 +90,32 @@ pub struct RoomMember {
     pub joined_at: Timestamp,
 }
 
+/// A room that a user has been in, so they can find it again without its code.
+///
+/// Seats are deleted when someone leaves or drops out. This stays until the
+/// room is closed, or the user has been in enough other rooms since.
+#[table(accessor = room_visit)]
+pub struct RoomVisit {
+    /// Unique identifier.
+    #[primary_key]
+    #[auto_inc]
+    pub id: u64,
+
+    /// Who was there, whichever of their players they used.
+    #[index(btree)]
+    pub user_id: u64,
+
+    /// The room.
+    #[index(btree)]
+    pub room_id: u64,
+
+    /// The last role they had there.
+    pub role: PlayerRole,
+
+    /// When they last came or went.
+    pub visited_at: Timestamp,
+}
+
 /// A Room with at least one person in it.
 ///
 /// Empty rooms stay open, so this is what tells the busy ones apart without

@@ -17,7 +17,7 @@ use crate::models::admin::{
     activity_stats__view, admin_log__view, admin_log_head__view, site__view, ActivityStats, AdminLog, Site,
 };
 use crate::models::equipment::{activity_equipment__view, equipment__view, ActivityEquipment, Equipment};
-use crate::models::enums::{RoomActivityStatus, UserRole};
+use crate::models::enums::{PlayerRole, RoomActivityStatus, UserRole};
 use crate::models::family::{
     done_claim__view, game_settings__view, parent_account__view, room_timer__view, room_without_dice__view, DoneClaim,
     GameSettings, ParentAccount, RoomTimer, RoomWithoutDice,
@@ -27,7 +27,10 @@ use crate::models::player_activity::{
     player_activity__view, player_not_wanted_activity__view, player_unlocked_activity__view,
     PlayerActivity, PlayerNotWantedActivity, PlayerUnlockedActivity,
 };
-use crate::models::room::{room__view, room_invitation__view, room_member__view, Room, RoomInvitation, RoomMember};
+use crate::models::room::{
+    room__view, room_invitation__view, room_member__view, room_visit__view, Room, RoomInvitation, RoomMember,
+    RoomVisit,
+};
 use crate::models::room_activity::{
     activity_participant__view, closed_room_activity__view, room_activity__view, ActivityParticipant, RoomActivity,
 };
@@ -53,6 +56,21 @@ pub struct VisiblePlayer {
     pub created_at: Timestamp,
     /// Whether this is one of the caller's own personas.
     pub is_mine: bool,
+}
+
+/// An open room that the caller has been in, so they can go back to it.
+#[derive(SpacetimeType)]
+pub struct OpenRoom {
+    pub id: u64,
+    pub code: String,
+    pub name: String,
+    /// How many people are in it now.
+    pub people: u32,
+    /// The caller's last role there. None if they own the room, but have not
+    /// been in it since visits are recorded.
+    pub role: Option<PlayerRole>,
+    /// When the caller last came or went. Without a visit, when it was created.
+    pub visited_at: Timestamp,
 }
 
 /// An activity the whole room can do.
@@ -289,6 +307,33 @@ fn my_room_invitation(ctx: &ViewContext) -> Vec<RoomInvitation> {
 // =============================================================================
 // Shared with the people in the caller's rooms
 // =============================================================================
+
+/// The open rooms the caller has been in or owns, whether or not they are there now.
+#[view(accessor = my_open_room, public)]
+fn my_open_room(ctx: &ViewContext) -> Vec<OpenRoom> {
+    let Some(user) = caller(ctx) else {
+        return Vec::new();
+    };
+    let mut visits: BTreeMap<u64, Option<RoomVisit>> =
+        ctx.db.room_visit().user_id().filter(user.id).map(|v| (v.room_id, Some(v))).collect();
+    for player_id in own_player_ids(ctx) {
+        for owned in ctx.db.room().owner_id().filter(player_id) {
+            visits.entry(owned.id).or_insert(None);
+        }
+    }
+    visits
+        .into_iter()
+        .filter_map(|(id, visit)| Some((ctx.db.room().id().find(&id).filter(|r| r.is_open)?, visit)))
+        .map(|(room, visit)| OpenRoom {
+            people: ctx.db.room_member().room_id().filter(room.id).count() as u32,
+            visited_at: visit.as_ref().map_or(room.created_at, |v| v.visited_at),
+            role: visit.map(|v| v.role),
+            id: room.id,
+            code: room.code,
+            name: room.name,
+        })
+        .collect()
+}
 
 #[view(accessor = visible_player, public)]
 fn visible_player(ctx: &ViewContext) -> Vec<VisiblePlayer> {

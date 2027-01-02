@@ -30,7 +30,7 @@ pub use equipment::{ActivityEquipment, Equipment};
 pub use family::{DoneClaim, GameSettings, ParentAccount, RoomTimer, RoomWithoutDice, XpGrant};
 pub use player_activity::{PlayerActivity, PlayerNotWantedActivity, PlayerUnlockedActivity, PrerequisiteVouch};
 pub use player_history::PlayerHistory;
-pub use room::{Invitation, OccupiedRoom, Room, RoomInvitation, RoomMember};
+pub use room::{Invitation, OccupiedRoom, Room, RoomInvitation, RoomMember, RoomVisit};
 pub use room_activity::{ActivityParticipant, ActivityUnderWay, ClosedRoomActivity, RoomActivity};
 pub use session::Session;
 
