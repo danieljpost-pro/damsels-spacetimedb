@@ -27,7 +27,7 @@ pub use user::{User, UserCategoryPreference};
 pub use player::{Player, PlayerCategoryPreference};
 pub use activity::{Activity, ActivityCategory, ActivityPrerequisite};
 pub use equipment::{ActivityEquipment, Equipment};
-pub use family::{GameSettings, ParentAccount, RoomTimer, RoomWithoutDice, XpGrant};
+pub use family::{DoneClaim, GameSettings, ParentAccount, RoomTimer, RoomWithoutDice, XpGrant};
 pub use player_activity::{PlayerActivity, PlayerNotWantedActivity, PlayerUnlockedActivity, PrerequisiteVouch};
 pub use player_history::PlayerHistory;
 pub use room::{Invitation, OccupiedRoom, Room, RoomInvitation, RoomMember};

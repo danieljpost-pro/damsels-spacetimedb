@@ -1,14 +1,16 @@
-//! Parents, XP that expires, the room timer and the dice switch. See `models::family`.
+//! Parents, XP that expires, the room timer, the dice switch and "I'm done!". See `models::family`.
 
 use spacetimedb::{reducer, ReducerContext, Table, TimeDuration};
 
-use crate::models::enums::{ActivityStatus, PlayerRole};
+use crate::models::enums::{ActivityStatus, PlayerRole, RoomActivityStatus};
 use crate::models::family::{
-    game_settings, parent_account, room_timer, room_without_dice, xp_grant, RoomTimer, RoomWithoutDice, XpGrant,
+    done_claim, game_settings, parent_account, room_timer, room_without_dice, xp_grant, DoneClaim, RoomTimer,
+    RoomWithoutDice, XpGrant,
 };
 use crate::models::player::{player, Player};
 use crate::models::player_activity::{player_activity, PlayerActivity};
 use crate::models::room::room_member;
+use crate::models::room_activity::{activity_participant, room_activity, RoomActivity};
 use crate::reducers::activity::refresh_unlocked_activities;
 use crate::reducers::auth::require_user;
 use crate::rules::{may_take_role, ORIGINAL_ROLES};
@@ -108,12 +110,14 @@ pub fn expire_xp(ctx: &ReducerContext, grant: XpGrant) -> Result<(), String> {
 // The room timer
 // =============================================================================
 
-fn require_own_parent(ctx: &ReducerContext, player_id: u64, room_id: u64) -> Result<(), String> {
+fn require_own_player(ctx: &ReducerContext, player_id: u64) -> Result<(), String> {
     let user = require_user(ctx)?;
     let player = ctx.db.player().id().find(&player_id).ok_or("Player not found")?;
-    if player.user_id != user.id {
-        return Err("Player does not belong to you".to_string());
-    }
+    if player.user_id == user.id { Ok(()) } else { Err("Player does not belong to you".to_string()) }
+}
+
+fn require_own_parent(ctx: &ReducerContext, player_id: u64, room_id: u64) -> Result<(), String> {
+    require_own_player(ctx, player_id)?;
     if is_seated_parent(ctx, player_id, room_id) { Ok(()) } else { Err("Only a parent can do this".to_string()) }
 }
 
@@ -149,7 +153,7 @@ pub fn clear_timer(ctx: &ReducerContext, room_id: u64) {
 // The dice
 // =============================================================================
 
-/// Turn "Choose For Me" on or off for everyone in the room.
+/// Turn "Choose For Me" on or off for the children in the room. Parents keep it.
 #[reducer]
 pub fn set_room_dice(ctx: &ReducerContext, player_id: u64, room_id: u64, enabled: bool) -> Result<(), String> {
     require_own_parent(ctx, player_id, room_id)?;
@@ -160,9 +164,67 @@ pub fn set_room_dice(ctx: &ReducerContext, player_id: u64, room_id: u64, enabled
     Ok(())
 }
 
-pub fn require_dice(ctx: &ReducerContext, room_id: u64) -> Result<(), String> {
-    match ctx.db.room_without_dice().room_id().find(&room_id) {
-        Some(_) => Err("A parent has turned the dice off".to_string()),
-        None => Ok(()),
+/// Refuse a roll where a parent has turned the dice off, except by a parent.
+pub fn require_dice(ctx: &ReducerContext, player_id: u64, room_id: u64) -> Result<(), String> {
+    let is_off = ctx.db.room_without_dice().room_id().find(&room_id).is_some();
+    if is_off && !is_seated_parent(ctx, player_id, room_id) {
+        return Err("A parent has turned the dice off".to_string());
     }
+    Ok(())
+}
+
+// =============================================================================
+// "I'm done!"
+// =============================================================================
+
+fn activity_in_progress(ctx: &ReducerContext, room_activity_id: u64) -> Result<RoomActivity, String> {
+    ctx.db.room_activity()
+        .id()
+        .find(&room_activity_id)
+        .filter(|ra| ra.status == RoomActivityStatus::InProgress)
+        .ok_or_else(|| "This activity is not in progress".to_string())
+}
+
+/// Tell the parents in the room that this player's part is done.
+#[reducer]
+pub fn claim_done(ctx: &ReducerContext, player_id: u64, room_activity_id: u64) -> Result<(), String> {
+    require_own_player(ctx, player_id)?;
+    activity_in_progress(ctx, room_activity_id)?;
+    // Without parents nobody checks, and parents do not do activities
+    let participant = ctx.db.activity_participant()
+        .room_activity_id()
+        .filter(&room_activity_id)
+        .find(|p| p.player_id == player_id && p.role == PlayerRole::Child)
+        .ok_or("Only a child doing this activity can say it is done")?;
+    if ctx.db.done_claim().participant_id().find(&participant.id).is_none() {
+        ctx.db.done_claim().insert(DoneClaim {
+            participant_id: participant.id,
+            room_activity_id,
+            player_id,
+            claimed_at: ctx.timestamp,
+        });
+    }
+    Ok(())
+}
+
+/// "Not yet": a parent sends a child back to finish the activity.
+#[reducer]
+pub fn reject_done(
+    ctx: &ReducerContext,
+    player_id: u64,
+    room_activity_id: u64,
+    child_player_id: u64,
+) -> Result<(), String> {
+    let room_act = activity_in_progress(ctx, room_activity_id)?;
+    require_own_parent(ctx, player_id, room_act.room_id)?;
+    let claims: Vec<_> = ctx.db.done_claim().room_activity_id().filter(&room_activity_id).collect();
+    for claim in claims.iter().filter(|c| c.player_id == child_player_id) {
+        ctx.db.done_claim().participant_id().delete(&claim.participant_id);
+    }
+    Ok(())
+}
+
+/// Forget who said they were done, once the activity has ended.
+pub fn clear_done_claims(ctx: &ReducerContext, room_activity_id: u64) {
+    ctx.db.done_claim().room_activity_id().delete(&room_activity_id);
 }

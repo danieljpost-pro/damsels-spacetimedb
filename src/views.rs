@@ -19,8 +19,8 @@ use crate::models::admin::{
 use crate::models::equipment::{activity_equipment__view, equipment__view, ActivityEquipment, Equipment};
 use crate::models::enums::{RoomActivityStatus, UserRole};
 use crate::models::family::{
-    game_settings__view, parent_account__view, room_timer__view, room_without_dice__view, GameSettings, ParentAccount,
-    RoomTimer, RoomWithoutDice,
+    done_claim__view, game_settings__view, parent_account__view, room_timer__view, room_without_dice__view, DoneClaim,
+    GameSettings, ParentAccount, RoomTimer, RoomWithoutDice,
 };
 use crate::models::player::{player__view, player_category_preference__view, PlayerCategoryPreference};
 use crate::models::player_activity::{
@@ -389,6 +389,15 @@ fn visible_activity_participant(ctx: &ViewContext) -> Vec<ActivityParticipant> {
     visible_room_activities(ctx)
         .into_iter()
         .flat_map(|ra| ctx.db.activity_participant().room_activity_id().filter(ra.id))
+        .collect()
+}
+
+/// Who in the caller's rooms says their activity is done.
+#[view(accessor = visible_done_claim, public)]
+fn visible_done_claim(ctx: &ViewContext) -> Vec<DoneClaim> {
+    visible_room_activities(ctx)
+        .into_iter()
+        .flat_map(|ra| ctx.db.done_claim().room_activity_id().filter(ra.id))
         .collect()
 }
 
