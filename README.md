@@ -454,6 +454,7 @@ SELECT * FROM my_user_category_preference
 SELECT * FROM my_player_activity
 SELECT * FROM my_unlocked_activity
 SELECT * FROM my_room_invitation          -- rooms they own
+SELECT * FROM my_open_room                -- open rooms they have been in, to go back to
 SELECT * FROM my_parent_account           -- a row if they may enter as Parent
 -- Shared with people in the same room
 SELECT * FROM visible_player

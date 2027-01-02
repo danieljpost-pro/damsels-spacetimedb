@@ -105,6 +105,14 @@ pub fn room_owner<T: Ord>(current: u64, seats: impl IntoIterator<Item = (T, u64,
     seats.into_iter().min().map(|(_, _, player_id)| player_id)
 }
 
+/// The oldest of a user's room visits, to forget so that `keep` remain.
+/// Each visit is given as its time and id.
+pub fn visits_to_forget<T: Ord>(mut visits: Vec<(T, u64)>, keep: usize) -> Vec<u64> {
+    visits.sort();
+    let surplus = visits.len().saturating_sub(keep);
+    visits.into_iter().take(surplus).map(|(_, id)| id).collect()
+}
+
 /// Activities the whole room can do. The lobby list, "Choose for me" and
 /// selecting an activity all use this, so they cannot disagree. Parents do not
 /// take part, so their own XP and preferences do not count.
@@ -286,6 +294,12 @@ mod tests {
         assert_eq!(pick_weighted(&weights, 599), Some(2));
         assert_eq!(pick_weighted(&weights, 600), None);
         assert_eq!(pick_weighted(&[], 0), None);
+    }
+
+    #[test]
+    fn oldest_visits_are_forgotten() {
+        assert!(visits_to_forget(vec![(5, 1), (6, 2)], 2).is_empty());
+        assert_eq!(visits_to_forget(vec![(9, 1), (5, 2), (7, 3), (6, 4)], 2), [2, 4]);
     }
 
     #[test]

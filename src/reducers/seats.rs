@@ -8,12 +8,16 @@ use spacetimedb::{Identity, ReducerContext, Table};
 use crate::models::enums::{PlayerRole, RoomActivityStatus, RoomInvitationStatus};
 use crate::models::player::{player, Player};
 use crate::models::room::{
-    occupied_room, room, room_invitation, room_member, OccupiedRoom, Room, RoomInvitation, RoomMember,
+    occupied_room, room, room_invitation, room_member, room_visit, OccupiedRoom, Room, RoomInvitation, RoomMember,
+    RoomVisit,
 };
 use crate::models::room_activity::{activity_participant, activity_under_way, room_activity};
 use crate::models::session::session;
 use crate::reducers::family::{clear_done_claims, clear_timer};
-use crate::rules::room_owner;
+use crate::rules::{room_owner, visits_to_forget};
+
+/// How many rooms each user can find again without a code.
+const ROOMS_REMEMBERED: usize = 10;
 
 /// Whether this identity has a live browser session.
 pub fn has_session(ctx: &ReducerContext, identity: Identity) -> bool {
@@ -62,7 +66,22 @@ pub fn take_seat(ctx: &ReducerContext, room_id: u64, player: &Player, role: Play
             joined_at: ctx.timestamp,
         });
     }
+    record_visit(ctx, room_id, player.user_id, role);
     settle_room(ctx, room_id);
+}
+
+/// Note that a user was in a room just now, so they can find it again.
+fn record_visit(ctx: &ReducerContext, room_id: u64, user_id: u64, role: PlayerRole) {
+    let earlier = ctx.db.room_visit().user_id().filter(&user_id).find(|v| v.room_id == room_id);
+    if let Some(visit) = earlier {
+        ctx.db.room_visit().id().update(RoomVisit { role, visited_at: ctx.timestamp, ..visit });
+        return;
+    }
+    ctx.db.room_visit().insert(RoomVisit { id: 0, user_id, room_id, role, visited_at: ctx.timestamp });
+    let visits = ctx.db.room_visit().user_id().filter(&user_id).map(|v| (v.visited_at, v.id)).collect();
+    for id in visits_to_forget(visits, ROOMS_REMEMBERED) {
+        ctx.db.room_visit().id().delete(&id);
+    }
 }
 
 /// Give up a player's seat. Returns false if they had none.
@@ -75,10 +94,14 @@ pub fn leave_room_internal(ctx: &ReducerContext, room_id: u64, player_id: u64) -
     for seat in &seats {
         ctx.db.room_member().id().delete(&seat.id);
     }
-    if !seats.is_empty() {
-        settle_room(ctx, room_id);
+    let Some(seat) = seats.first() else {
+        return false;
+    };
+    if let Some(player) = ctx.db.player().id().find(&player_id) {
+        record_visit(ctx, room_id, player.user_id, seat.role);
     }
-    !seats.is_empty()
+    settle_room(ctx, room_id);
+    true
 }
 
 /// Give up every seat held by any of a user's players.
@@ -118,6 +141,7 @@ pub fn shut_room(ctx: &ReducerContext, room: Room) {
     let room_id = room.id;
     ctx.db.room().id().update(Room { is_open: false, ..room });
     empty_room(ctx, room_id);
+    ctx.db.room_visit().room_id().delete(&room_id);
     for inv in ctx.db.room_invitation().room_id().filter(&room_id) {
         if inv.status == RoomInvitationStatus::Active {
             ctx.db.room_invitation().id().update(RoomInvitation {
